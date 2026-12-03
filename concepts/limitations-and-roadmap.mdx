@@ -42,13 +42,13 @@ Generally available since 7 November 2026 ([release notes](/releases/ga-engineer
 | Engineering Opinion, with Reasoning and Experience | **Live-proven** (Professional, Enterprise) | Forms from a root-cause analysis; recommends, never executes. Reasoning and Experience require the Opinion. [Details](/intelligence/overview) |
 | Incident workspace | **Live-proven** (every plan; the AI participant on Professional and Enterprise) | The conversation, owner, decision log and inbox on every incident. [Details](/investigate/incident-workspace) |
 | Code Graph | **Live** (every plan) | Built in your cluster by the Edge indexer; off in the chart until you set `codeGraph.enabled`. Only the graph leaves your cluster. [Details](/investigate/code-graph) |
-| AI model fallback | **Live-proven** | Every AI capability fails over from the preferred model (Anthropic Claude) to a permanent, evaluated fallback (Kimi K3.1 on Amazon Bedrock) on access or availability failures, with provenance on every result. Ask ChangeGuard is not covered. [Details](/intelligence/model-availability) |
+| AI model fallback | **Live-proven** | Every AI capability fails over from the preferred model to a permanent, evaluated fallback (both on Amazon Bedrock) on access or availability failures, with provenance on every result. Ask ChangeGuard is not covered. [Details](/intelligence/model-availability) |
 
 ## Buying and AWS validation
 
 | Capability | Status | Notes |
 | --- | --- | --- |
-| AWS Marketplace listing | **Live** | Public SaaS listing. The 14-day free trial covers up to 10 EKS environments and does not become a paid subscription; execution stays off unless you set it up. [View the listing](https://aws.amazon.com/marketplace/pp/prodview-yfod2c6qxcfpk) |
+| AWS Marketplace listing | **Live** | Public SaaS listing for ChangeGuard AI Enterprise: a 12-month contract for up to 10 connected environments. The listing has no free trial; the 7-day evaluation starts at signup. [View the listing](https://aws.amazon.com/marketplace/pp/prodview-yfod2c6qxcfpk) |
 | AWS Foundational Technical Review (FTR) | **Approved** | Approved by AWS on October 14, 2026, valid until October 12, 2028. It requires a Well-Architected review with no high risks in security, reliability or operational excellence. An AWS review, not a certification. |
 
 ## Roadmap and vision

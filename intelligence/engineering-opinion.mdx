@@ -36,7 +36,7 @@ You can also ask for the read explicitly from the incident (`POST /api/incidents
 
 | | |
 | --- | --- |
-| Plan | Professional or Enterprise (plan feature `ai`). The 14-day evaluation reads incidents but is refused an opinion (403) and spends no model call. |
+| Plan | Professional or Enterprise (plan feature `ai`). The 7-day evaluation reads incidents but is refused an opinion (403) and spends no model call. |
 | Setting | **Settings > Engineering assistance > Engineering Opinion**, on by default where the plan carries it. Turning it off also turns off Reasoning and Experience. |
 | Evidence | A root-cause analysis on the incident. Without one, nothing forms. |
 | Budget | Opinions and AI replies share a budget of 20 per incident and 100 per workspace per hour. Over budget, the stored read is returned unchanged. |
@@ -44,7 +44,7 @@ You can also ask for the read explicitly from the incident (`POST /api/incidents
 
 ## Provenance
 
-The stored opinion records which model formed it. When the preferred model was unavailable and the permanent fallback answered, the card says so: *Formed by the fallback model, Kimi K3.1 (Moonshot AI), on Amazon Bedrock while the preferred model was unavailable.* The audit trail (`ai_opinion_formed`, `ai_opinion_revised`) carries the full provenance. See [Model availability](/intelligence/model-availability).
+The stored opinion records which model formed it. When the preferred model was unavailable and the permanent fallback answered, the card says so: it reads _Formed by the fallback model_, names that model, and says the preferred model was unavailable. The audit trail (`ai_opinion_formed`, `ai_opinion_revised`) carries the full provenance. See [Model availability](/intelligence/model-availability).
 
 ## Related
 

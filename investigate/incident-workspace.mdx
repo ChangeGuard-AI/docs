@@ -36,7 +36,7 @@ Humans can post only ordinary comments; the AI's post kinds (observations, recom
 
 | Plan | Human workspace | AI participant |
 | --- | --- | --- |
-| 14-day evaluation, Starter | Yes | No. A mention is recorded (`ai_mentioned: false`, `ai_unavailable: not_entitled`) and no model call is spent. |
+| 7-day evaluation, Starter | Yes | No. A mention is recorded (`ai_mentioned: false`, `ai_unavailable: not_entitled`) and no model call is spent. |
 | Professional, Enterprise | Yes | Yes: replies, summaries and analysis posts (plan feature `ai`) |
 
 Replies and opinions share a budget of 20 per incident and 100 per workspace per hour, so a mention loop cannot run up model spend. A reply the model fails to produce is reported in the conversation in plain words. Replies are formed on Amazon Bedrock with the same preferred-and-fallback routing as the other AI capabilities and carry the same provenance; see [Model availability](/intelligence/model-availability).
