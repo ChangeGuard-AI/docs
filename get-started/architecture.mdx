@@ -105,7 +105,7 @@ flowchart LR
 
 ## Where the AI runs
 
-All correlation, scoring, and AI reasoning run **in the control plane** — not in your cluster. AI analysis is powered by **Amazon Bedrock**: Anthropic Claude as the preferred model, with Kimi K3.1 (Moonshot AI) as a permanent, evaluated fallback for the operations it was evaluated for; see [Model availability](/intelligence/model-availability). The in-cluster collector does no analysis; it reads state and pushes it out. This keeps the cluster footprint tiny (one small collector pod with no persistent storage) and means model/analysis changes ship on the control-plane side without touching your cluster.
+All correlation, scoring, and AI reasoning run **in the control plane** — not in your cluster. AI analysis is powered by **Amazon Bedrock**: a preferred model, with a permanent, evaluated fallback for the operations it was evaluated for; see [Model availability](/intelligence/model-availability). The in-cluster collector does no analysis; it reads state and pushes it out. This keeps the cluster footprint tiny (one small collector pod with no persistent storage) and means model/analysis changes ship on the control-plane side without touching your cluster.
 
 ```mermaid
 flowchart TB
