@@ -27,7 +27,7 @@ Evidence:
 Every component in this chain enforces encryption:
 
 - **Collector → Backend:** TLS 1.2+ enforced in the collector's HTTP transport configuration. It will not downgrade to plain HTTP.
-- **ALB:** AWS-managed TLS certificate via ACM. HTTP requests on port 80 receive a 301 redirect to HTTPS.
+- **ALB:** AWS-managed TLS certificate via ACM. HTTP requests on port 80 receive a 301 redirect to HTTPS. On TLS 1.3 the load balancer offers hybrid post-quantum key exchange (`X25519MLKEM768`) to clients that support it; see [Post-quantum cryptography](/security/post-quantum-cryptography).
 - **Backend → Database:** PostgreSQL connections use `sslmode=require`. All queries are encrypted in transit.
 - **Database at rest:** AES-256 encryption via AWS-managed keys on the RDS instance.
 
@@ -48,10 +48,10 @@ Acting on an environment is the only path that is not read-only, and it is gover
 - **Human-controlled by default.** Every environment starts in **Advise**: a signed-in operator must approve each change. **Auto** is opt-in and bounded by an explicit per-environment policy; outside the policy it falls back to Advise.
 - **A separate, environment-scoped identity.** The Cloud Executor assumes a role in your account — `ChangeGuardExecutor-<environment-instance>` — that carries **no AWS permissions**, admits only ChangeGuard's Cloud Executor with a ChangeGuard-issued external ID, and is assumed for 15 minutes with the Permit id as the session name. An EKS access entry maps it to a per-environment Kubernetes group that holds only `get`/`list`/`patch` on workloads in the namespaces you chose. **No long-lived AWS access keys exist anywhere in the model.**
 - **No cluster-admin, no Secrets.** The Executor cannot delete, create, exec, read Secrets, write RBAC, impersonate or use wildcards — and **Verify execution access** proves those denials before the path is usable.
-- **KMS-backed Permit signing, single use.** Authority reaches the Executor only as a Permit signed by a key in AWS KMS, bound to one action, one target, one environment, one approval or policy and a window of minutes, consumed exactly once before any write.
+- **KMS-backed Permit signing, single use.** Authority reaches the Executor only as a Permit signed twice by keys in AWS KMS (ES256 and the post-quantum ML-DSA-65), bound to one action, one target, one environment, one approval or policy and a window of minutes, consumed exactly once before any write.
 - **Observation required for VERIFIED.** An applied action is never called successful until fresh evidence from the environment shows the permitted state, healthy.
 
-Details: [ChangeGuard Permit](/govern/permit) · [Permit security](/security/permit-security) · [Tenant and environment isolation](/security/environment-isolation) · [Execution authority and least privilege](/autonomy/rbac-boundaries) · [Testing and assurance](/security/testing-and-assurance).
+Details: [ChangeGuard Permit](/govern/permit) · [Permit security](/security/permit-security) · [Post-quantum cryptography](/security/post-quantum-cryptography) · [Tenant and environment isolation](/security/environment-isolation) · [Execution authority and least privilege](/autonomy/rbac-boundaries) · [Testing and assurance](/security/testing-and-assurance).
 
 ## Infrastructure
 
