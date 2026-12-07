@@ -11,12 +11,13 @@ A [ChangeGuard Permit](/govern/permit) is the only thing that lets a ChangeGuard
 
 | Property | Fact |
 | --- | --- |
-| Algorithm | ES256 (ECDSA P-256 over SHA-256), compact JWS |
-| Key | An asymmetric key in **AWS KMS** (`ECC_NIST_P256`, sign/verify). Any other key type is refused at startup |
+| Algorithm | Two signatures over the same claims, each a compact JWS: ES256 (ECDSA P-256 over SHA-256) and ML-DSA-65 (NIST FIPS 204, post-quantum). See [Post-quantum cryptography](/security/post-quantum-cryptography) |
+| Keys | Two asymmetric keys in **AWS KMS**, sign/verify: `ECC_NIST_P256` for ES256 and `ML_DSA_65` for ML-DSA-65. Any other key type is refused |
 | Private key | Never leaves KMS. Nothing in source, nothing in a customer environment, nothing in ChangeGuard's own pods |
 | Who may sign | Only ChangeGuard's backend role — enforced in the **key policy**, with explicit denies on grant creation and on signing by any other principal, so no IAM policy or grant can confer signing on anyone else. Changing who may sign requires a key-policy change, which CloudTrail records |
-| Verification | Every signature is verified against the public key before the Permit is handed out. Executors fetch the public keys (JWKS) from `GET /api/permits/keys`, keyed by KMS key id |
-| No key → fail closed | No Permit is issued; nothing executes; the product reads *Permits unavailable* |
+| Verification | Both signatures are verified against the public keys before the Permit is handed out. Executors fetch the public keys (JWKS) from `GET /api/permits/keys`, keyed by KMS key id: the ES256 key as `kty: EC`, the ML-DSA-65 key as `kty: AKP` |
+| Second signature | The Cloud Executor refuses a Permit without a valid ML-DSA-65 signature. ChangeGuard checks the second signature again at consume, whatever the Executor sent |
+| No key → fail closed | No Permit is issued; nothing executes; the product reads _Permits unavailable_. This holds for each key: when the ML-DSA-65 key cannot sign, ChangeGuard does not fall back to one signature |
 
 ## Key rotation
 
@@ -44,4 +45,4 @@ Not an API key, not an environment unlock, not a session, not a standing grant, 
 
 ## Pinned by tests
 
-Each property above is pinned by a named test in the build — key type and rotation, JWKS publishes only public keys, no signer means no Permit, short-lived and bounded TTL, refusal of bad signature/issuer/audience/lifetime/tenant/environment/target/action, consume-before-any-cluster-call (dynamically and by source scan), revoked-still-verifies-offline-but-cannot-write, consume binds the exact token, atomic single use under concurrency, revoke-versus-consume has one winner, role binding across tenants/accounts/environments, approval and policy-version races, and the full failure-mode table. See [Testing and assurance](/security/testing-and-assurance).
+Each property above is pinned by a named test in the build — key type and rotation, JWKS publishes only public keys, no signer means no Permit, the second signature (the same known-answer vector on the issuer and the Executor, refusal of a missing, altered or mismatched one), short-lived and bounded TTL, refusal of bad signature/issuer/audience/lifetime/tenant/environment/target/action, consume-before-any-cluster-call (dynamically and by source scan), revoked-still-verifies-offline-but-cannot-write, consume binds the exact token, atomic single use under concurrency, revoke-versus-consume has one winner, role binding across tenants/accounts/environments, approval and policy-version races, and the full failure-mode table. See [Testing and assurance](/security/testing-and-assurance).
