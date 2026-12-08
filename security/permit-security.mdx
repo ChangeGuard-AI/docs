@@ -16,7 +16,7 @@ A [ChangeGuard Permit](/govern/permit) is the only thing that lets a ChangeGuard
 | Private key | Never leaves KMS. Nothing in source, nothing in a customer environment, nothing in ChangeGuard's own pods |
 | Who may sign | Only ChangeGuard's backend role — enforced in the **key policy**, with explicit denies on grant creation and on signing by any other principal, so no IAM policy or grant can confer signing on anyone else. Changing who may sign requires a key-policy change, which CloudTrail records |
 | Verification | Both signatures are verified against the public keys before the Permit is handed out. Executors fetch the public keys (JWKS) from `GET /api/permits/keys`, keyed by KMS key id: the ES256 key as `kty: EC`, the ML-DSA-65 key as `kty: AKP` |
-| Second signature | The Cloud Executor refuses a Permit without a valid ML-DSA-65 signature. ChangeGuard AI checks the second signature again at consume, whatever the Executor sent |
+| Second signature | The Cloud Executor refuses a Permit without a valid ML-DSA-65 signature, and so does a Local Executor installed after 8 December 2026. ChangeGuard AI checks the second signature again at consume, whatever the Executor sent, and refuses a Permit stored without one |
 | No key → fail closed | No Permit is issued; nothing executes; the product reads _Permits unavailable_. This holds for each key: when the ML-DSA-65 key cannot sign, ChangeGuard AI does not fall back to one signature |
 
 ## Key rotation

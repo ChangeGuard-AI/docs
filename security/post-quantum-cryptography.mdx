@@ -25,6 +25,7 @@ Nothing changes for you. There is no setting to turn on, no new client and no di
 | Connections to `app.changeguard.ai` and `api.changeguard.ai` | Hybrid key exchange `X25519MLKEM768` on TLS 1.3: ML-KEM-768 (NIST FIPS 203) combined with X25519 | 5 December 2026 | Traffic recorded today cannot be decrypted later by breaking X25519 alone |
 | Permit signatures | Two signatures over the same claims: ES256 and ML-DSA-65 (NIST FIPS 204). Both private keys are in AWS KMS | 5 December 2026 | Forging a Permit takes both signatures. A forged ES256 signature alone is not enough |
 | Cloud Executor | Requires a valid ML-DSA-65 signature on every Permit, in addition to the ES256 one | 7 December 2026 | The Cloud Executor refuses a Permit that carries the ES256 signature alone |
+| Local Executor, installed after 8 December 2026 | Requires a valid ML-DSA-65 signature on every Permit, in addition to the ES256 one (agent 5.3.8) | 8 December 2026 | It refuses a Permit that carries the ES256 signature alone |
 
 A client that does not offer the hybrid key exchange connects as before, on TLS 1.2 or TLS 1.3. TLS 1.1 and older are refused.
 
@@ -33,7 +34,7 @@ A client that does not offer the hybrid key exchange connects as before, on TLS 
 - ChangeGuard AI signs each Permit with ES256, as before, and signs the same claims a second time with ML-DSA-65. The second signature travels as a second compact token whose payload is byte for byte the first one's.
 - Both private keys stay in AWS KMS. Only ChangeGuard AI's backend role may sign with them.
 - If the ML-DSA-65 key cannot sign, no Permit is issued. ChangeGuard AI does not fall back to one signature.
-- The Cloud Executor checks both signatures before it consumes a Permit. ChangeGuard AI checks the second signature again at consume, whatever the Executor sent.
+- The Cloud Executor checks both signatures before it consumes a Permit, and so does a Local Executor installed after 8 December 2026. ChangeGuard AI checks the second signature again at consume, whatever the Executor sent, and refuses a Permit that was stored without one.
 - The public keys are published together at `GET /api/permits/keys`: the ES256 key as `kty: EC`, the ML-DSA-65 key as `kty: AKP`.
 
 Everything else about a Permit is unchanged: it is short-lived, single use, bound to one action in one environment, and revocable. See [Permit security](/security/permit-security).
@@ -55,7 +56,7 @@ For the connection, ChangeGuard AI reads the handshake from outside every time t
 - **TLS certificates.** The certificate that proves you reached ChangeGuard AI is issued by a public certificate authority and uses RSA-2048. No public certificate authority issues post-quantum certificates yet. The hybrid key exchange protects recorded traffic; the server's identity is still proven with a classical signature.
 - **Release signatures.** Container images, the Helm chart and the install script are signed with cosign, using ECDSA P-256.
 - **Third-party identity.** GitHub App and GitHub Actions tokens and AWS workload identity use RS256. Those providers choose the algorithm.
-- **A Local Executor that requires the second signature.** A Local Executor installed since 8 December 2026 runs agent 5.3.7: it checks the second signature of a Permit and refuses one whose second signature does not verify, and it does not yet refuse a Permit that arrives with the ES256 signature alone. A Local Executor installed earlier verifies the ES256 signature only. ChangeGuard AI checks the second signature at consume either way.
+- **Local Executors installed on or before 8 December 2026.** Such an executor may accept a Permit on its ES256 signature alone until it is installed again. ChangeGuard AI checks the second signature at consume either way.
 
 Symmetric cryptography is not broken by the same attack: data at rest uses AES-256, session tokens use HMAC-SHA-256, and passwords are stored with bcrypt.
 
