@@ -14,6 +14,19 @@ In short: **Judgment → Permit → Execution → Outcome.**
 
 Infrastructure is now changed by humans, CI/CD, automation and AI agents, and every change arrives with a green build. Existing authorization answers _"can this actor make the change?"_ ChangeGuard answers _"should this exact change happen in this exact environment right now?"_ — and then _"did reality match the judgment?"_ AI can make the change. ChangeGuard decides whether it should.
 
+## Where ChangeGuard AI fits
+
+ChangeGuard AI is an independent governance and authorization layer for infrastructure change. It is not a deployment or orchestration platform, and it does not replace the tools that make your changes.
+
+| ChangeGuard AI does not | What it does instead |
+| --- | --- |
+| Manage your clusters | Reads live evidence from the environment a change will enter |
+| Orchestrate deployments | Judges each proposed change before it executes: **SHIP**, **HOLD** or **BLOCK**, with the reasons |
+| Run autonomous agents | Governs the changes that people, pipelines, AI agents and other platforms propose |
+| Grant standing execution privileges | Authorizes one exact action at a time with a signed, single-use [Permit](/govern/permit) |
+
+Whatever proposes a change, whether a person, a pipeline, an AI agent or another platform, ChangeGuard asks the same question: **should this exact change happen in this environment right now?** When ChangeGuard carries out a change, it does so only under a signed, single-use Permit bound to that action, after a person or an explicit policy authorizes it. It then verifies what actually happened from fresh evidence. Your deployment platform, CI/CD pipelines and agents keep doing their jobs. ChangeGuard sits in front of them rather than replacing them.
+
 ## Four things, kept apart on purpose
 
 |  | What it is | What it is not |
