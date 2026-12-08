@@ -1,0 +1,119 @@
+---
+title: "How to stop AI agents from breaking production Kubernetes"
+sidebarTitle: "Stop agents breaking prod"
+description: "Practical controls that keep AI agents from breaking production Kubernetes: scoped identity, dry runs, admission policy, per-change judgment and approval."
+keywords:
+  - "AI agent kubernetes"
+  - "AI agent production safety"
+  - "kubernetes change approval"
+  - "AI agent kubernetes governance"
+  - "kubectl AI agent"
+  - "EKS AI agent"
+---
+
+AI agents can now read your cluster, write manifests and call `kubectl` or an MCP tool that applies them. That speed is useful until an agent applies a change that is valid YAML, allowed by RBAC, and still wrong for the cluster at that moment. This guide covers the controls that stop that from happening, in the order to add them. Most of them need no new tooling.
+
+## Why agents break production in new ways
+
+A person making a change brings context. They know a release is running, a node group is near capacity, or the team froze changes for an audit. An agent sees what its tools return and what its prompt says. Three gaps show up again and again:
+
+- **Permission is not judgment.** RBAC and IAM answer "may this identity write a Deployment in this namespace?" They do not answer "should this Deployment, with these resources, go into this namespace right now?"
+- **Agents act fast and repeat.** A person might apply one bad change. An agent in a loop can retry, "fix" its own failure and apply several more changes before anyone looks.
+- **Missing context looks like success.** If an agent cannot see that a dependency is unhealthy, it does not know to stop. Silence reads as safe.
+
+The controls below close those gaps in layers. No single layer is enough on its own.
+
+## 1. Give every agent its own narrow identity
+
+Never let an agent borrow a person's kubeconfig or a shared CI credential. Create one identity per agent and per environment so you can see, limit and revoke what it does.
+
+- Start read-only. Most agent tasks (diagnosis, explaining an outage, drafting a fix) need `get`, `list` and `watch`, not write.
+- Grant write only in the namespaces the agent works in, with a namespaced `Role` and `RoleBinding`, not a cluster-wide binding.
+- Leave out verbs the agent never needs, such as `delete`, `escalate`, `bind` and `impersonate`, and keep it away from `secrets`.
+- On Amazon EKS, map the agent's IAM role through an access entry with the narrowest access policy and namespace scope that works.
+
+Check what you granted before an agent finds out for you:
+
+```bash
+kubectl auth can-i --list --as=system:serviceaccount:agents:deploy-bot -n payments
+```
+
+## 2. Make the agent show the exact change before it applies it
+
+Require the agent to write the full manifest or patch to a file, then preview it against the live cluster:
+
+```bash
+kubectl diff -f change.yaml
+kubectl apply -f change.yaml --dry-run=server
+```
+
+Server-side dry run runs admission and validation without saving anything. The diff shows a reviewer, person or tool, exactly what will change. The rule that matters: what gets reviewed must be byte for byte what gets applied. An agent that regenerates YAML between review and apply has skipped review.
+
+## 3. Encode the rules you never break as admission policy
+
+Some changes are wrong everywhere, every time: privileged containers, `latest` image tags, missing resource limits, images from unknown registries. Put these in admission control so they are refused no matter who proposes them. Kubernetes `ValidatingAdmissionPolicy`, Kyverno and OPA Gatekeeper all do this.
+
+Admission policy is your floor. It is static by design: it checks the object, not the moment. It will not tell you that this rollout lands while the same service is already degraded, or that a scale-up will not fit on the nodes you have now.
+
+## 4. Judge each change against live state before it runs
+
+This is the layer most teams are missing. Before a privileged write, ask: given what is running in this cluster right now, should this exact change happen? A useful judgment step:
+
+- looks at the target environment's live state, not just the manifest;
+- returns a clear answer such as go, wait or stop, with reasons a person can read;
+- says what evidence it had **and what it did not have**;
+- treats missing evidence as a reason to wait, never as safe.
+
+Make the agent's rule mechanical: proceed only on a clear go. Anything else (wait, stop, an error, a timeout, no answer) means the agent does not apply the change, reports why, and asks a person. A hook that blocks the tool call is stronger than an instruction in a prompt, because a prompt is advice and a hook is enforced.
+
+## 5. Keep a person in the loop where it counts
+
+Full autonomy is a setting, not a default. A sensible start:
+
+- **Production:** a named person approves each agent-proposed write. API keys and agents cannot approve.
+- **Lower environments:** the agent may act on its own, but only inside an explicit written policy: which namespaces, which kinds of change, a confidence threshold and an hourly cap.
+- If that policy is empty or incomplete, nothing runs on its own. Fail closed.
+
+Approval should bind to the exact change. If the agent edits the manifest after approval, the approval no longer applies.
+
+## 6. Replace standing write access with short-lived, single-use authority
+
+An agent that holds a long-lived write credential can use it for anything, at any time. A safer pattern is authority issued per change: one action, on one target, in one environment, expiring in minutes, usable once. If the approval is withdrawn or the policy changes before it runs, the authority is revoked.
+
+## 7. Verify the outcome and keep one record
+
+"The apply returned 0" is not "the change worked." After a write, check fresh state once it settles: rollout complete, pods ready, error rates normal. Then keep one record per change that answers what auditors and incident reviewers ask:
+
+- what was proposed, and by which agent;
+- what the judgment said and why;
+- who or what approved it;
+- what actually ran, and what happened afterward.
+
+Turn on Kubernetes audit logging (on Amazon EKS, send control plane audit logs to CloudWatch) so the agent's identity shows up on every request.
+
+## A starting checklist
+
+| Control | What it stops |
+| --- | --- |
+| One narrow identity per agent and environment | Blast radius from borrowed or shared credentials |
+| Diff and server-side dry run of the exact bytes | Surprise changes, and review followed by regeneration |
+| Admission policy | Changes that are wrong everywhere |
+| Per-change judgment against live state | Changes that are allowed but wrong right now |
+| Approval in production, written policy elsewhere | Unchecked loops and silent autonomy |
+| Short-lived, single-use authority | Standing write access |
+| Outcome verification and one record | "It applied" mistaken for "it worked", and audit gaps |
+
+## Where ChangeGuard AI fits
+
+ChangeGuard AI covers layers 4 to 7. It judges a proposed change against the live Amazon EKS environment and returns SHIP, HOLD or BLOCK with the reasons and the evidence it had and did not have. Missing evidence is never treated as safe. Approved actions run only under a short-lived, single-use [Permit](/govern/permit), the outcome is verified, and it is kept on one permanent change record. [Advise](/autonomy/autonomy-model), where a person approves, is the default. Auto acts only inside a complete execution policy and fails closed. For Amazon EKS MCP agents, the [companion workflow](/integrations/eks-mcp) makes the agent ask before a privileged tool call and proceed only on SHIP.
+
+ChangeGuard AI sits beside RBAC, admission policy and your fleet tools. It does not replace them.
+
+<Columns cols={2}>
+  <Card title="Run a free Preflight" icon="play" href="/start-here/first-preflight">
+    A real verdict in about two minutes, with nothing to connect.
+  </Card>
+  <Card title="Watch the live demo" icon="circle-play" href="https://demo.changeguard.ai">
+    The full path, recorded against a real environment.
+  </Card>
+</Columns>
