@@ -55,7 +55,7 @@ For the connection, ChangeGuard AI reads the handshake from outside every time t
 - **TLS certificates.** The certificate that proves you reached ChangeGuard AI is issued by a public certificate authority and uses RSA-2048. No public certificate authority issues post-quantum certificates yet. The hybrid key exchange protects recorded traffic; the server's identity is still proven with a classical signature.
 - **Release signatures.** Container images, the Helm chart and the install script are signed with cosign, using ECDSA P-256.
 - **Third-party identity.** GitHub App and GitHub Actions tokens and AWS workload identity use RS256. Those providers choose the algorithm.
-- **The Local Executor's own check.** A Local Executor installed today verifies the ES256 signature of a Permit. ChangeGuard AI still checks the second signature of that Permit at consume. The Local Executor's check of the second signature is released with agent 5.3.7 and is not yet the default for new installs.
+- **A Local Executor that requires the second signature.** A Local Executor installed since 8 December 2026 runs agent 5.3.7: it checks the second signature of a Permit and refuses one whose second signature does not verify, and it does not yet refuse a Permit that arrives with the ES256 signature alone. A Local Executor installed earlier verifies the ES256 signature only. ChangeGuard AI checks the second signature at consume either way.
 
 Symmetric cryptography is not broken by the same attack: data at rest uses AES-256, session tokens use HMAC-SHA-256, and passwords are stored with bcrypt.
 

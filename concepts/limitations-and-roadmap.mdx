@@ -74,7 +74,7 @@ Generally available since 7 November 2026 ([release notes](/releases/ga-engineer
 | On-call schedule awareness | **Not yet supported** | Recommendations don't know who is on call. |
 | Self-serve API key rotation API | **Not yet supported** | Rotate in-app; confirm full invalidation via [support](mailto:support@changeguard.ai) for high-assurance cases. |
 | Post-quantum TLS certificates and release signatures | **Not yet supported** | Public certificate authorities and the signing tooling do not offer them yet. Certificates use RSA-2048; images, the chart and the installer are signed with ECDSA P-256. |
-| The Local Executor's own check of the second Permit signature, by default | **Not yet supported** | Released with agent 5.3.7; new installs do not use it by default yet. ChangeGuard checks the second signature at consume either way. |
+| A Local Executor that requires the second Permit signature | **Not yet supported** | New installs run agent 5.3.7 since 8 December 2026: they check the second signature when a Permit carries one, and do not yet refuse a Permit without it. ChangeGuard checks the second signature at consume either way. |
 | Formal certifications (SOC 2, ISO 27001, FedRAMP, FIPS 140) | **Not held** | Not claimed. Using NIST-standardized algorithms is not a certification. See [Testing and assurance](/security/testing-and-assurance) for what _is_ proven. |
 
 <Note>
