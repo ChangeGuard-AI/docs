@@ -52,7 +52,7 @@ SHIP / HOLD / BLOCK, the CSC Score, Permits, execution and verification are dete
 
 ### AI models on Amazon Bedrock
 
-Every AI capability reaches Amazon Bedrock through one router in the control plane: Anthropic Claude as the preferred model and Kimi K3.1 (Moonshot AI) as a permanent, evaluated fallback, both on Amazon Bedrock with US cross-Region inference (us-east-1, us-east-2, us-west-2). Amazon Bedrock does not share prompts or outputs with the model providers, and neither AWS nor the providers use them to train models. ChangeGuard AI has not enabled Bedrock model-invocation logging, and prompts are never written to ChangeGuard AI's logs. Which operations the fallback serves, and what you see when no model can answer, are on [Model availability](/intelligence/model-availability).
+Every AI capability reaches Amazon Bedrock through one router in the control plane: a preferred model and a permanent, evaluated fallback, both on Amazon Bedrock with US cross-Region inference (us-east-1, us-east-2, us-west-2). Amazon Bedrock does not share prompts or outputs with the model providers, and neither AWS nor the providers use them to train models. ChangeGuard AI has not enabled Bedrock model-invocation logging, and prompts are never written to ChangeGuard AI's logs. Which operations the fallback serves, and what you see when no model can answer, are on [Model availability](/intelligence/model-availability).
 
 ### What the models see
 

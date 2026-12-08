@@ -32,7 +32,7 @@ Nothing in this release changes how a change is judged, authorized, executed or 
 
 ## Model resilience, 9 November 2026
 
-Released as application version `dev-4f8b3e45`. Every AI capability now reaches Amazon Bedrock through one router with a preferred model (Anthropic Claude) and a **permanent, evaluated fallback** (Kimi K3.1 by Moonshot AI, on Amazon Bedrock, US inference). Failover is narrow (access or availability failures only), at most one fallback attempt per request, with a circuit breaker that returns to the preferred model by itself. The fallback stays configured, permitted, tested and monitored whether or not the preferred model is available.
+Released as application version `dev-4f8b3e45`. Every AI capability now reaches Amazon Bedrock through one router with a preferred model and a **permanent, evaluated fallback**, both on Amazon Bedrock (US inference). Failover is narrow (access or availability failures only), at most one fallback attempt per request, with a circuit breaker that returns to the preferred model by itself. The fallback stays configured, permitted, tested and monitored whether or not the preferred model is available.
 
 Every AI result records the model that produced it; when the fallback formed an opinion, the card says so. When no model can answer, the product says the AI model is unavailable, with a reference, and stores nothing. Operations the fallback was not evaluated for (Ask ChangeGuard, the weekly digest, the AI paragraph under a verdict, workload patch drafting) fail closed while the preferred model is unavailable. Details: [Model availability](/intelligence/model-availability).
 
