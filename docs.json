@@ -185,6 +185,12 @@
               "concepts/limitations-and-roadmap",
               "changelog"
             ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/stop-ai-agents-breaking-production-kubernetes"
+            ]
           }
         ]
       },
