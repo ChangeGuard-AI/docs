@@ -82,7 +82,7 @@ ChangeGuard AI does **not** currently hold SOC 2, ISO 27001, FedRAMP or any othe
 | Category | Controls |
 | --- | --- |
 | **Security** | TLS everywhere, bcrypt hashing, RBAC, rate limiting, WAF, CORS, CSP, HSTS; environment-scoped execution identity with no long-lived AWS keys; KMS-signed, single-use Permits |
-| **Availability** | AWS EKS with multi-AZ, RDS with automated backups, health monitoring |
+| **Availability** | Azure Kubernetes Service with nodes in two availability zones, Azure Database for PostgreSQL with automated backups (14-day retention), health monitoring |
 | **Confidentiality** | AES-256 at rest, tenant isolation enforced in the database, no secret collection, token masking |
 | **Processing Integrity** | Append-only audit trail on every decision and every Permit event, deterministic scoring, observation required for VERIFIED |
 | **Privacy** | Data minimization, no PII collection beyond login email, cascading deletion |
