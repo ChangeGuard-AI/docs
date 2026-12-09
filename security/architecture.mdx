@@ -14,22 +14,39 @@ Evidence:
 
 ## Architecture
 
-<Frame caption="The Edge evidence path, outbound-only by design: a read-only collector and the optional scanners in your cluster push findings out over TLS 1.2+ to the ChangeGuard AI platform on AWS. Evidence collection opens no inbound connection to your infrastructure.">
-  ![ChangeGuard AI security architecture: a read-only, non-root agent and the KubeBench, Grype, Falco, Pluto, and Syft scanners in your Kubernetes cluster connect outbound over TLS to AWS WAF, load balancing, the backend on Amazon EKS, Amazon RDS (AES-256 at rest), and Amazon Bedrock for AI analysis.](https://install.changeguard.ai/assets/architecture.svg)
-</Frame>
+The ChangeGuard AI platform runs on Microsoft Azure in the Central US region. Permit signing keys stay in AWS KMS and AI analysis runs on Amazon Bedrock. The Edge evidence path is outbound only: a read-only collector and the optional scanners in your cluster push findings over TLS 1.2+, and evidence collection opens no inbound connection to your infrastructure.
+
+```mermaid
+flowchart LR
+  subgraph cluster["Your Kubernetes cluster"]
+    edge["ChangeGuard Edge collector, optional and read-only"]
+  end
+  subgraph azure["ChangeGuard AI platform on Microsoft Azure"]
+    afd["Azure Front Door Premium with WAF"]
+    aks["Backend on Azure Kubernetes Service"]
+    db[("Azure Database for PostgreSQL")]
+  end
+  subgraph aws["Amazon Web Services"]
+    kms["AWS KMS: Permit signing"]
+    bedrock["Amazon Bedrock: AI analysis"]
+  end
+  edge -- "HTTPS, TLS 1.2+, outbound only" --> afd
+  afd -- "Private Link" --> aks
+  aks -- "TLS required" --> db
+  aks --> kms
+  aks --> bedrock
+```
 
 ## Data Flow
 
-<Frame caption="The Edge collector connects outbound only — telemetry is encrypted in transit (TLS 1.2+) and at rest (AES-256), with no inbound path into your cluster for evidence.">
-  ![ChangeGuard AI data flow: the in-cluster agent pushes snapshots outbound over HTTPS (TLS 1.2\+, gzip, API key) through AWS WAF and the load balancer to the backend on Amazon EKS, which writes to Amazon RDS PostgreSQL with sslmode=require and AES-256 encryption at rest.](https://install.changeguard.ai/assets/dataflow.svg)
-</Frame>
+The Edge collector connects outbound only. Telemetry is encrypted in transit (TLS 1.2+) and at rest (AES-256), with no inbound path into your cluster for evidence.
 
 Every component in this chain enforces encryption:
 
 - **Collector → Backend:** TLS 1.2+ enforced in the collector's HTTP transport configuration. It will not downgrade to plain HTTP.
-- **ALB:** AWS-managed TLS certificate via ACM. HTTP requests on port 80 receive a 301 redirect to HTTPS.
+- **Azure Front Door:** managed TLS certificates, and HTTP requests are redirected to HTTPS. Its Web Application Firewall runs the Microsoft Default Rule Set 2.1 in prevention mode, and Front Door reaches the backend over Private Link.
 - **Backend → Database:** PostgreSQL connections use `sslmode=require`. All queries are encrypted in transit.
-- **Database at rest:** AES-256 encryption via AWS-managed keys on the RDS instance.
+- **Database at rest:** AES-256 encryption with Microsoft-managed keys on Azure Database for PostgreSQL, backups included. Storage encryption cannot be turned off.
 
 ## Network Requirements
 
@@ -57,11 +74,12 @@ Details: [ChangeGuard Permit](/govern/permit) · [Permit security](/security/per
 
 | Component | Service | Details |
 | --- | --- | --- |
-| Compute | AWS EKS | Dedicated namespace, private cluster |
-| Database | AWS RDS PostgreSQL | Encryption at rest, SSL connections |
-| Load Balancer | AWS ALB | ACM-managed TLS, HTTP→HTTPS redirect |
-| WAF | AWS WAF | Managed rule sets, rate limiting |
-| DNS | AWS Route 53 | DNSSEC-ready |
+| Compute | Azure Kubernetes Service (AKS), Central US | Dedicated namespace, Microsoft Entra authorization with local accounts disabled, nodes in two availability zones |
+| Database | Azure Database for PostgreSQL | Private network access only, TLS 1.2+ required, AES-256 at rest including backups, 14-day backup retention |
+| Edge and WAF | Azure Front Door Premium | Managed TLS certificates, HTTP to HTTPS redirect, Microsoft Default Rule Set 2.1 in prevention mode, Private Link to the backend |
+| Permit signing | AWS KMS | ES256 and NIST ML-DSA-65 keys that never leave KMS |
+| AI analysis | Amazon Bedrock | See [Data handling](/security/data-handling) |
+| DNS | Cloudflare |  |
 | Agent Distribution | AWS ECR Public | Signed container images |
 | Security Headers | HSTS, CSP, X-Frame-Options | Enforced on all dashboard responses |
 
