@@ -185,6 +185,10 @@
               "concepts/limitations-and-roadmap",
               "changelog"
             ]
+          },
+          {
+            "group": "Guides",
+            "pages": []
           }
         ]
       },
