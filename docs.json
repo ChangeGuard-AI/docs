@@ -188,7 +188,9 @@
           },
           {
             "group": "Guides",
-            "pages": []
+            "pages": [
+              "guides/stop-ai-agents-breaking-production-kubernetes"
+            ]
           }
         ]
       },
