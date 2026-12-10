@@ -32,6 +32,14 @@ ChangeGuard AI is operator-managed, and the Helm chart is the single install art
 | `agent.collector.pushInterval` | `10s` | Snapshot frequency |
 | `global.imageRegistry` | _unset_ | Override the registry for every image (air-gapped installs) |
 
+## Azure Kubernetes Service (AKS)
+
+Install the same chart with `--set agent.provider=AKS` and, optionally, `--set agent.region=<your Azure region>`. Both are display metadata. On AKS the Edge collector is how ChangeGuard AI reads the cluster, and a Local Executor applies permitted fixes.
+
+Validated on 9 and 10 December 2026 on AKS 1.36 with an Arm64 node: the signed chart installed, the collector reported live evidence, judgments ran, and a Local Executor verified its access and applied a permitted change signed with ES256 and ML-DSA-65.
+
+Known on Arm64 AKS nodes (Ubuntu 24.04, kernel 6.8): the Falco scanner does not start because the kernel refuses its eBPF probe. Turn it off with `--set agent.security.falco.enabled=false`; the other scanners run. With every scanner on, a node with a 32 GiB OS disk ran short of disk space for a few minutes while images were pulled, so give nodes more disk than that.
+
 ## GitOps, OCI, and air-gapped installs
 
 ChangeGuard AI discovers GitOps state by reading it directly from the Kubernetes API inside the cluster — no ArgoCD or Flux API token is required. Turn discovery on with:
