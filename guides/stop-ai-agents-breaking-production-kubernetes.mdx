@@ -105,7 +105,7 @@ Turn on Kubernetes audit logging (on Amazon EKS, send control plane audit logs t
 
 ## Where ChangeGuard AI fits
 
-ChangeGuard AI covers layers 4 to 7. It judges a proposed change against the live Amazon EKS environment and returns SHIP, HOLD or BLOCK with the reasons and the evidence it had and did not have. Missing evidence is never treated as safe. Approved actions run only under a short-lived, single-use [Permit](/govern/permit), the outcome is verified, and it is kept on one permanent change record. [Advise](/autonomy/autonomy-model), where a person approves, is the default. Auto acts only inside a complete execution policy and fails closed. For Amazon EKS MCP agents, the [companion workflow](/integrations/eks-mcp) makes the agent ask before a privileged tool call and proceed only on SHIP.
+ChangeGuard AI covers layers 4 to 7. It judges a proposed change against the live Kubernetes environment, on Azure or AWS, and returns SHIP, HOLD or BLOCK with the reasons and the evidence it had and did not have. Missing evidence is never treated as safe. Approved actions run only under a short-lived, single-use [Permit](/govern/permit), the outcome is verified, and it is kept on one permanent change record. [Advise](/autonomy/autonomy-model), where a person approves, is the default. Auto acts only inside a complete execution policy and fails closed. For Amazon EKS MCP agents, the [companion workflow](/integrations/eks-mcp) makes the agent ask before a privileged tool call and proceed only on SHIP.
 
 ChangeGuard AI sits beside RBAC, admission policy and your fleet tools. It does not replace them.
 

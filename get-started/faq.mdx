@@ -9,7 +9,7 @@ Short answers to the questions customers actually hit, each linking to the full 
 
 <AccordionGroup>
   <Accordion title="What do I need to install in my Kubernetes clusters to use ChangeGuard AI?">
-    For standard Kubernetes API-state evidence, **nothing**. ChangeGuard Fleet connects centrally using customer-authorized, read-only access — see [Connect your EKS fleet](/get-started/connect-your-fleet). ChangeGuard Edge is an optional in-cluster install for signals that genuinely require local presence (runtime detection, node benchmarks) or environments Fleet cannot reach centrally.
+    **On AWS (Amazon EKS): nothing** for standard Kubernetes API-state evidence. ChangeGuard Fleet connects centrally using customer-authorized, read-only access; see [Connect your EKS fleet](/get-started/connect-your-fleet). **On Azure (AKS):** install the ChangeGuard Edge collector. It runs read-only in your cluster and sends evidence out over TLS; see [Install ChangeGuard Edge](/get-started/install). On either cloud, Edge also adds signals that genuinely require local presence (runtime detection, node benchmarks).
   </Accordion>
 
   <Accordion title="Does connecting AWS give ChangeGuard AI access to all my clusters?">
@@ -21,11 +21,11 @@ Short answers to the questions customers actually hit, each linking to the full 
   </Accordion>
 
   <Accordion title="Does enabling execution give ChangeGuard AI write access to my cluster?">
-    Only through a separate, per-environment identity that you create and can revoke: a role in your account with no AWS permissions, mapped to a Kubernetes group that holds `get`, `list` and `patch` on workloads in exactly the namespaces you chose — and even that identity does nothing without a short-lived, single-use [Permit](/govern/permit) for one approved change. Enabling execution approves nothing. See [Enable execution](/start-here/enable-remediation).
+    Only through a separate, per-environment identity that you create and can revoke. For the Cloud Executor on Amazon EKS it is a role in your account with no AWS permissions, mapped to a Kubernetes group; for a Local Executor it is its own ServiceAccount. Either holds `get`, `list` and `patch` on workloads in exactly the namespaces you chose, and even that identity does nothing without a short-lived, single-use [Permit](/govern/permit) for one approved change. Enabling execution approves nothing. See [Enable execution](/start-here/enable-remediation).
   </Accordion>
 
   <Accordion title="Do I need to install Edge for ChangeGuard AI to apply fixes?">
-    No. The **Cloud Executor** acts on a reachable EKS cluster with nothing installed. Edge is an optional evidence collector; it never acts, and it is not a prerequisite for execution or for Auto. A **Local Executor** exists for topologies or policies that require local presence. See [Fleet, Edge and the Executor](/connect/fleet-edge-executor).
+    No. On Amazon EKS the **Cloud Executor** acts on a reachable cluster with nothing installed. On Azure (AKS) a **Local Executor** in the cluster applies fixes. Edge is an evidence collector; it never acts, and it is not a prerequisite for execution or for Auto. A **Local Executor** also serves topologies or policies that require local presence. See [Fleet, Edge and the Executor](/connect/fleet-edge-executor).
   </Accordion>
 
   <Accordion title="Our clusters sit behind an egress proxy — does Fleet still work?">

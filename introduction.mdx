@@ -40,7 +40,12 @@ Whatever proposes a change, whether a person, a pipeline, an AI agent or another
 
 ## Where it runs today
 
-Kubernetes on **AWS EKS** is the current wedge. **Fleet** reads your environments centrally with read-only access you authorize — nothing to install. **Edge** is an optional in-cluster collector for evidence that must stay local; it is never required for judgment or execution. The **Executor** is the governed action plane. See [Fleet, Edge and the Executor](/connect/fleet-edge-executor).
+ChangeGuard AI works with Kubernetes on **Azure and AWS**.
+
+- **AWS (Amazon EKS):** **Fleet** reads your clusters centrally with read-only access you authorize, with nothing to install. The **Cloud Executor** acts with nothing installed, or you can run a **Local Executor**.
+- **Azure (Azure Kubernetes Service):** the **Edge** collector runs in your cluster and sends read-only evidence out over TLS. A **Local Executor** in the cluster carries out permitted actions.
+
+The **Executor** is the governed action plane and acts only with a [Permit](/govern/permit). See [Fleet, Edge and the Executor](/connect/fleet-edge-executor).
 
 ## Start here
 
