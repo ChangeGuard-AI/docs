@@ -1,0 +1,164 @@
+---
+title: "How to require human approval before Amazon EKS MCP Server write tools"
+sidebarTitle: "Approval before EKS MCP writes"
+description: "Keep AI agents on the Amazon EKS MCP Server read-only by default, and make every privileged tool call wait for a person or a clear go, with IAM, client approval and a pre-tool hook."
+keywords:
+  - "Amazon EKS MCP Server"
+  - "EKS MCP server approval"
+  - "EKS MCP privileged tool"
+  - "eks-mcp:CallPrivilegedTool"
+  - "AI agent EKS human approval"
+  - "MCP human in the loop kubernetes"
+  - "apply_yaml approval"
+---
+
+The Amazon EKS MCP Server lets an AI agent discover clusters, read Kubernetes resources, logs and events and, with full access, change things. Reads are low risk. Writes are where an agent can take down production. This guide shows how to put a person, or a clear go/no-go decision, between an agent and the server's write tools. It uses IAM, your MCP client's approval settings and a pre-tool hook. You need no new product to do any of it.
+
+<Note>
+  AWS marks the Amazon EKS MCP Server as a preview that is subject to change. Tool names and permissions below are from the [AWS tools reference](https://docs.aws.amazon.com/eks/latest/userguide/eks-mcp-tools.html) and the [service authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_eks-mcp.html), checked on 10 December 2026. Check them again before you rely on them.
+</Note>
+
+## Know which tools write
+
+Most of the server's tools only read: `list_k8s_resources`, `read_k8s_resource`, `get_pod_logs`, `get_k8s_events`, `get_cloudwatch_logs`, `get_eks_insights` and others. `generate_app_manifest` writes a manifest but does not apply it. Four tools are full access (write) tools:
+
+| Tool | What it changes |
+| --- | --- |
+| `apply_yaml` | Applies one or more Kubernetes manifests to a cluster |
+| `manage_k8s_resource` | Creates, replaces, patches or deletes one Kubernetes resource |
+| `manage_eks_stacks` | Deploys or deletes the CloudFormation stack behind an EKS cluster the tool created |
+| `add_inline_policy` | Adds an inline policy to an IAM role |
+
+The last two change your AWS account, not just a cluster. An approval step that only covers Kubernetes writes leaves them open. AWS also notes that write operations currently reach only clusters with a public endpoint.
+
+## Why IAM alone cannot say "ask first"
+
+The server has three IAM actions: `eks-mcp:InvokeMcp` to connect, `eks-mcp:CallReadOnlyTool` for read tools and `eks-mcp:CallPrivilegedTool` for write tools. The service supports no resource ARNs and no service-specific condition keys. That has two effects:
+
+- `CallPrivilegedTool` is all or nothing. You cannot allow `apply_yaml` and deny `add_inline_policy` at this layer, or limit it to one cluster.
+- IAM decides who may call a tool. It has no way to wait for a person.
+
+So IAM is your hard limit, not your approval step. You still need it, and you need something else on top.
+
+## 1. Make every agent read-only by default
+
+Give the identity an agent uses day to day the read actions only, and deny the write action explicitly so a broader policy added later cannot grant it by accident:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": ["eks-mcp:InvokeMcp", "eks-mcp:CallReadOnlyTool"],
+      "Resource": "*"
+    },
+    {
+      "Effect": "Deny",
+      "Action": "eks-mcp:CallPrivilegedTool",
+      "Resource": "*"
+    }
+  ]
+}
+```
+
+The agent also needs the read permissions behind the tools it calls. AWS publishes read-only and full-access managed policies for the server; start from the read-only one.
+
+On the client side, the MCP Proxy for AWS that connects your client to the server accepts a `--read-only` flag. Use it too, but treat it as a convenience. The IAM deny is what holds.
+
+## 2. Put writes behind a separate, narrow identity
+
+When an agent does need to write, give it a second identity used only for writes, one per environment. The write tools act as the calling principal, so that identity's other IAM permissions, its EKS access entry and Kubernetes RBAC still decide what can actually change.
+
+- Map it through an EKS access entry with a namespace-scoped access policy, not cluster admin.
+- If the agent should never change IAM, leave out the IAM permission that adds inline role policies (`iam:PutRolePolicy`), so `add_inline_policy` fails even if it is called.
+- If the agent should never create or delete clusters, leave out the CloudFormation and `eks:CreateCluster` / `eks:DeleteCluster` permissions that `manage_eks_stacks` needs.
+
+## 3. Make the client ask a person before each write
+
+Most MCP clients can require approval before a tool runs. Set the four write tools to always ask. Never use "always allow" or "trust this server" for them. Read tools can run without asking.
+
+Tell approvers what to check before they click yes:
+
+- the `cluster_name` and `namespace`;
+- the `operation` (a `delete` deserves a hard look);
+- the full `yaml_content` or `body`, not the agent's summary of it.
+
+This step has two weak points. People approve quickly when asked often, and a client setting can be changed by whoever controls the client. The next step makes the rule mechanical.
+
+## 4. Enforce the rule with a pre-tool hook
+
+A pre-tool hook runs before the client calls a tool and can deny the call. An instruction in a prompt is advice. A hook is enforced. Match the four write tools and apply one rule: allow only if a person approved exactly this content for exactly this cluster in the last few minutes. Deny on anything else, including errors.
+
+A minimal version in bash, where a separate approve step writes a receipt named by the hash of cluster and content:
+
+```bash
+#!/usr/bin/env bash
+# Allow a write only if a fresh, unused approval exists for this exact change.
+set -euo pipefail
+call="$(cat)"   # tool call input from the client; adjust the paths below to its format
+cluster="$(jq -r '.cluster_name // empty' <<<"$call")"
+content="$(jq -r '.yaml_content // .body // empty' <<<"$call")"
+if [ -z "$cluster" ] || [ -z "$content" ]; then
+  echo "deny: nothing to check (deletes and account-level tools need a person)" >&2; exit 2
+fi
+key="$(printf '%s\n%s' "$cluster" "$content" | sha256sum | cut -d' ' -f1)"
+receipt="$HOME/.agent-approvals/$key"
+[ -f "$receipt" ] || { echo "deny: no approval for this exact change" >&2; exit 2; }
+age=$(( $(date +%s) - $(stat -c %Y "$receipt") ))
+[ "$age" -le 900 ] || { echo "deny: approval older than 15 minutes" >&2; exit 2; }
+rm -f "$receipt"   # single use
+```
+
+Three properties matter more than the code:
+
+- **Exact bytes.** The approval is tied to a hash of what will be sent. If the agent edits the YAML after approval, the hook denies it.
+- **Short and single use.** An approval expires in minutes and cannot be reused.
+- **Fails closed.** No receipt, an old receipt, a malformed call or a script error means no write.
+
+Check how your client reads a hook's result. Many treat exit code 2 as deny.
+
+<Warning>
+  A client-side hook is a workflow guardrail, not a security boundary. Anyone who controls the client can remove it. IAM, the access entry and RBAC remain your hard limits.
+</Warning>
+
+## 5. Give the approver judgment, not just YAML
+
+A person looking at a manifest sees the change. They do not see that the same service is already degraded, that the node group is out of capacity, or that a freeze is in place. Before asking for approval, show them live state:
+
+```bash
+kubectl diff -f change.yaml
+kubectl apply -f change.yaml --dry-run=server
+kubectl rollout status deployment/payments-api -n payments --timeout=10s
+```
+
+If the check cannot reach the cluster or a signal is missing, the answer is wait, not go. Missing evidence is not a green light.
+
+## 6. Verify and record every write
+
+After a write, check fresh state once it settles: rollout complete, pods ready, no new warning events. Keep one record per change with the tool, cluster, content hash, who approved, when, and what happened. Send Amazon EKS control plane audit logs to CloudWatch so the agent's identity shows up on every Kubernetes API request.
+
+## Checklist
+
+| Control | What it stops |
+| --- | --- |
+| Read-only identity with an explicit deny on `CallPrivilegedTool` | Writes from an agent that only needed to look |
+| Separate, namespace-scoped write identity per environment | Cluster-wide and account-wide blast radius |
+| Client approval on all four write tools | Silent writes |
+| Pre-tool hook bound to exact bytes, short-lived, single use | Rubber stamps, edited-after-approval changes, retry loops |
+| Live-state check before approval | Changes that are valid but wrong right now |
+| Verification and one record per write | "It applied" mistaken for "it worked", and audit gaps |
+
+## Where ChangeGuard AI fits
+
+ChangeGuard AI provides steps 4 to 6 for Amazon EKS MCP agents. Its [companion workflow](/integrations/eks-mcp) has the agent ask ChangeGuard AI before `apply_yaml` or `manage_k8s_resource`. ChangeGuard AI judges the exact content against live evidence from the environment and returns SHIP, HOLD or BLOCK with the reasons and the evidence it had and did not have. A hook denies the write unless a fresh SHIP exists for exactly that content and environment, denies deletes, and fails closed. The outcome is reported back and kept on the change record. It does not execute the change and gains no credentials.
+
+<Columns cols={2}>
+  <Card title="Run a free Preflight" icon="play" href="/start-here/first-preflight">
+    A real verdict in about two minutes, with nothing to connect.
+  </Card>
+
+  <Card title="Watch the live demo" icon="circle-play" href="https://demo.changeguard.ai">
+    The full path, recorded against a real environment.
+  </Card>
+</Columns>
