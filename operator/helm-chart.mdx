@@ -10,10 +10,17 @@ helm repo add changeguard https://charts.changeguard.ai
 helm repo update
 helm upgrade --install changeguard changeguard/changeguard-operator \
   --namespace changeguard-system --create-namespace \
-  --set agent.apiKey=YOUR_API_KEY \
   --set agent.clusterName=production \
   --set agent.provider=EKS \
   --set agent.security.enabled=true
+```
+
+Then create the API key Secret in `changeguard-agent`. Reading the key from a prompt keeps it out of your shell history and out of the Helm release record:
+
+```bash
+read -rs CG_API_KEY
+printf '%s' "$CG_API_KEY" | kubectl -n changeguard-agent create secret generic changeguard-credentials --from-file=api-key=/dev/stdin
+unset CG_API_KEY
 ```
 
 ChangeGuard AI is operator-managed, and the Helm chart is the single install artifact — it deploys the operator, the read-only data collector, and all five scanners. There is no standalone agent.
@@ -22,7 +29,9 @@ ChangeGuard AI is operator-managed, and the Helm chart is the single install art
 
 | Key | Default | Description |
 | --- | --- | --- |
-| `agent.apiKey` | _required_ | ChangeGuard AI API key |
+| `agent.apiKey` | _unset_ | ChangeGuard AI API key. Leave it unset and create the Secret yourself, as shown above, so the key is not stored in the Helm release record |
+| `agent.apiKeySecretName` | `changeguard-credentials` | Secret that holds the API key, in `changeguard-agent` |
+| `agent.apiKeySecretKey` | `api-key` | Key inside that Secret |
 | `agent.clusterName` | _required_ | Cluster display name |
 | `agent.provider` | `Kubernetes` | EKS, GKE, AKS, Kubernetes |
 | `agent.security.enabled` | `true` | Enable all security scanning |
@@ -58,10 +67,11 @@ helm upgrade --install changeguard \
   oci://public.ecr.aws/m7g7b7v0/changeguard-operator \
   --namespace changeguard-system --create-namespace \
   --set global.imageRegistry=registry.internal \
-  --set agent.apiKey=YOUR_API_KEY \
   --set agent.clusterName=production \
   --set agent.security.enabled=true
 ```
+
+Create the API key Secret the same way as in [Install](#install).
 
 ## Verify before installing
 

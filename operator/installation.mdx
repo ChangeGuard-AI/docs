@@ -8,10 +8,12 @@ The ChangeGuard AI operator manages the full lifecycle of data collection, secur
 ## One-Line Install
 
 ```bash
+# Paste your API key at the prompt. It is not shown and is not saved in shell history.
+read -rs CG_API_KEY && export CG_API_KEY
 curl -sL https://install.changeguard.ai | \
-  CG_API_KEY=YOUR_API_KEY \
   CG_CLUSTER_NAME=production \
   CG_PROVIDER=EKS sh
+unset CG_API_KEY
 ```
 
 ## What Gets Deployed
@@ -29,18 +31,18 @@ curl -sL https://install.changeguard.ai | \
 
 ## RBAC
 
-The operator creates a ClusterRole with read-only access. It reads pods, deployments, nodes, events, services, RBAC objects (for Identity & Access and Attack Paths), network policies, and metrics, plus ArgoCD `Application` and Flux (`Kustomization`, `HelmRelease`, `Source`) custom resources for GitOps discovery. GitOps state is read directly from those resources — no ArgoCD or Flux API token is required — and the agent never reads application Secrets.
+The operator creates a ClusterRole with read-only access. It reads pods, deployments, nodes, events, services, ConfigMaps, Secrets, RBAC objects (for Identity & Access and Attack Paths), network policies, and metrics, plus ArgoCD `Application` and Flux (`Kustomization`, `HelmRelease`, `Source`) custom resources for GitOps discovery. GitOps state is read directly from those resources, so no ArgoCD or Flux API token is required.
 
-<Info>
-  The agent never reads or stores application secrets.
-</Info>
+<Warning>
+  The collector's ClusterRole includes `get`, `list` and `watch` on Secrets in every namespace. The collector can therefore read Secret values, and it loads them into memory each time it takes a snapshot. From each Secret it keeps only the name, namespace, type and number of keys; it does not store Secret values or send them to ChangeGuard AI. If your security policy does not allow any component to read Secrets cluster-wide, contact [security@changeguard.ai](mailto:security@changeguard.ai) before you install. See [Permissions & RBAC](/get-started/permissions).
+</Warning>
 
 ## Requirements
 
-- Kubernetes 1.25\+
-- `helm` 3.8\+ and `kubectl` (for installation)
+- Kubernetes 1.25+
+- `helm` 3.8+ and `kubectl` (for installation)
 - Outbound HTTPS to `api.changeguard.ai`
-- For Falco: Linux kernel 5.8\+ (modern\_ebpf driver)
+- For Falco: Linux kernel 5.8+ (modern_ebpf driver)
 
 ## Helm Install
 
@@ -49,17 +51,28 @@ helm repo add changeguard https://charts.changeguard.ai
 helm repo update
 helm upgrade --install changeguard changeguard/changeguard-operator \
   --namespace changeguard-system --create-namespace \
-  --set agent.apiKey=YOUR_API_KEY \
   --set agent.clusterName=production \
   --set agent.provider=EKS \
   --set agent.security.enabled=true
 ```
 
+Then create the API key Secret in `changeguard-agent`. Reading the key from a prompt keeps it out of your shell history and out of the Helm release record:
+
+```bash
+read -rs CG_API_KEY
+printf '%s' "$CG_API_KEY" | kubectl -n changeguard-agent create secret generic changeguard-credentials --from-file=api-key=/dev/stdin
+unset CG_API_KEY
+```
+
+The collector starts once the Secret exists.
+
 ## Uninstall
 
 ```bash
-kubectl delete changeguardagent changeguard -n changeguard-system
+kubectl delete changeguardagent changeguard -n changeguard-agent
 helm uninstall changeguard -n changeguard-system
-kubectl delete namespace changeguard-system
+kubectl delete namespace changeguard-agent changeguard-system
 kubectl delete crd changeguardagents.changeguard.ai
 ```
+
+Then revoke the cluster's API key in **Settings → API Keys**.

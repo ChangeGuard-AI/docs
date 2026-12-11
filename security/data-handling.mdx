@@ -7,11 +7,13 @@ description: "How ChangeGuard AI encrypts, stores, and protects your cluster dat
 
 ### In Transit
 
-All data is encrypted in transit using TLS 1.2 or higher:
+Connections that cross the internet are encrypted with TLS 1.2 or higher. Two hops inside ChangeGuard AI's own infrastructure are not yet encrypted:
 
-- **Agent → Backend:** The agent's HTTP client enforces `MinVersion: TLS 1.2`. Connections to plain HTTP are rejected.
-- **Dashboard → Backend:** HTTPS enforced at Azure Front Door, which redirects HTTP to HTTPS. HSTS headers instruct browsers to always use HTTPS (`max-age=31536000`).
-- **Backend → Database:** PostgreSQL connections use `sslmode=require`.
+- **Agent → ChangeGuard AI:** The agent's HTTP client enforces `MinVersion: TLS 1.2`. Connections to plain HTTP are rejected.
+- **Browser → Azure Front Door:** HTTPS is enforced at Azure Front Door, which redirects HTTP to HTTPS. HSTS headers instruct browsers to always use HTTPS (`max-age=31536000`).
+- **Azure Front Door → application:** Requests reach the application over Azure Private Link inside Microsoft's network. This hop is plain HTTP today; it is not encrypted with TLS.
+- **Between services in the cluster:** Services talk over plain HTTP inside the cluster network, limited by Kubernetes network policies. This traffic is not encrypted with TLS today.
+- **Backend → Database:** PostgreSQL connections use TLS (`sslmode=require`). The server certificate is not yet verified (`verify-full` is not in use).
 
 ### At Rest
 
@@ -34,7 +36,7 @@ Engineering Opinions, incident workspace conversations and decisions, Code Graph
 ChangeGuard AI follows a principle of data minimization — it collects only what's needed to calculate the CSC score and surface risks:
 
 - **Metadata only:** Resource names, status, counts, and configurations — not data contents
-- **No secrets:** Secret values, environment variables, and ConfigMap data are never read
+- **Secret values are not sent:** The Edge collector's permissions let it read Kubernetes Secrets, and it loads them into memory when it takes a snapshot. It keeps only each Secret's name, namespace, type and number of keys. Secret values and ConfigMap data are not stored or sent to ChangeGuard AI. See [Permissions & RBAC](/get-started/permissions)
 - **No application data:** Persistent volume contents and network payloads are never read, and source code is never sent to ChangeGuard AI. With the optional [Code Graph](/investigate/code-graph), an indexer you run in your own cluster reads the repositories you list and ships only the derived graph (symbol names, file paths, relations and the commit SHA); the source and the clone credential stay in your cluster
 - **Configurable logging:** Pod log collection is off by default and only enabled when you choose to turn it on
 

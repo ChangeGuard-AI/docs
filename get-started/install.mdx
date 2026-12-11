@@ -42,11 +42,14 @@ Pick **one** of the two options. Both install the same thing: the operator into 
     The installer validates your API key first, then runs Helm for you.
 
     ```bash
-    curl -sL https://install.changeguard.ai | CG_API_KEY=<YOUR_API_KEY> CG_CLUSTER_NAME=<YOUR_CLUSTER_NAME> sh
+    # Paste your API key at the prompt. It is not shown and is not saved in shell history.
+    read -rs CG_API_KEY && export CG_API_KEY
+    curl -sL https://install.changeguard.ai | CG_CLUSTER_NAME=<YOUR_CLUSTER_NAME> sh
+    unset CG_API_KEY
     ```
 
     <Warning>
-      Replace `<YOUR_API_KEY>` with your real key. Never paste a real key into a shared terminal, a ticket, or a screenshot.
+      Paste your real key only at the prompt. Never paste a real key into a shared terminal, a ticket, or a screenshot.
     </Warning>
 
     Optional environment variables: `CG_PROVIDER` (`EKS`, `GKE`, `AKS`, or `Kubernetes`; default `Kubernetes`) and `CG_REGION` (default `us-east-1`) — both are display metadata for the dashboard.
@@ -60,13 +63,18 @@ Pick **one** of the two options. Both install the same thing: the operator into 
     
     helm upgrade --install changeguard changeguard/changeguard-operator \
       --namespace changeguard-system --create-namespace \
-      --set agent.clusterName=<YOUR_CLUSTER_NAME> \
-      --set agent.apiKey=<YOUR_API_KEY>
+      --set agent.clusterName=<YOUR_CLUSTER_NAME>
+    
+    # Then create the API key Secret from a prompt, so the key stays out of
+    # your shell history and out of the Helm release record.
+    read -rs CG_API_KEY
+    printf '%s' "$CG_API_KEY" | kubectl -n changeguard-agent create secret generic changeguard-credentials --from-file=api-key=/dev/stdin
+    unset CG_API_KEY
     ```
 
-    `agent.clusterName` and `agent.apiKey` are both **required** — the chart refuses to render without a cluster name. Optionally add `--set agent.provider=<EKS|GKE|AKS|Kubernetes>` (default `Kubernetes`) and `--set agent.region=<region>` (default `us-east-1`) for dashboard display. Security scanning is **on by default** (`agent.security.enabled=true`), which includes a privileged Falco DaemonSet — see [Permissions & RBAC](/get-started/permissions#security-scanners-optional-on-by-default).
+    `agent.clusterName` is **required**: the chart refuses to render without it. The collector starts once the `changeguard-credentials` Secret exists. Optionally add `--set agent.provider=<EKS|GKE|AKS|Kubernetes>` (default `Kubernetes`) and `--set agent.region=<region>` (default `us-east-1`) for dashboard display. Security scanning is **on by default** (`agent.security.enabled=true`), which includes a privileged Falco DaemonSet — see [Permissions & RBAC](/get-started/permissions#security-scanners-optional-on-by-default).
 
-    If you prefer to manage the Secret yourself, create `changeguard-credentials` (key `api-key`) in `changeguard-agent` and reference it instead of passing `agent.apiKey`.
+    You can still pass `--set agent.apiKey=...`, but the key is then stored in the Helm release record and can end up in your shell history.
   </Tab>
 </Tabs>
 
@@ -85,7 +93,7 @@ So you can review — or fully remove — everything:
 | Deployment | `changeguard-operator` (\+ its RBAC) | `changeguard-system` |
 | Custom resource | a `ChangeGuardAgent` | `changeguard-agent` |
 | Deployment | `changeguard-collector` | `changeguard-agent` |
-| Secret | `changeguard-credentials` (key `api-key`) | `changeguard-agent` |
+| Secret | `changeguard-credentials` (key `api-key`), created by you or by the installer | `changeguard-agent` |
 | CronJob / DaemonSet | security scanners (optional) | `changeguard-agent` |
 
 No PersistentVolumeClaims are created, and **none of your existing workloads are modified**. The Edge collector is read-only, always. ChangeGuard AI acts only through a separately enabled Executor, under a short-lived Permit — see [Enable execution](/start-here/enable-remediation); installing Edge is not a prerequisite for that.
@@ -100,6 +108,8 @@ kubectl delete changeguardagent --all -A
 kubectl delete namespace changeguard-agent changeguard-system
 kubectl delete crd changeguardagents.changeguard.ai
 ```
+
+Then revoke the cluster's API key in **Settings → API Keys**.
 
 <Note>
   This removes ChangeGuard AI from your cluster. To remove data already sent to the control plane, remove the cluster in-app (per-cluster removal). Full-tenant data erasure is handled through [support](mailto:support@changeguard.ai).
