@@ -190,7 +190,8 @@
             "group": "Guides",
             "pages": [
               "guides/stop-ai-agents-breaking-production-kubernetes",
-              "guides/human-approval-amazon-eks-mcp-server"
+              "guides/human-approval-amazon-eks-mcp-server",
+              "guides/soc-2-cc8-1-evidence-ai-agents-kubernetes"
             ]
           }
         ]
