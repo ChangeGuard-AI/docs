@@ -1,0 +1,154 @@
+---
+title: "SOC 2 CC8.1 evidence for AI agents that change Kubernetes"
+sidebarTitle: "SOC 2 evidence for agents"
+description: "What SOC 2 CC8.1 asks for when an AI agent changes Kubernetes, which evidence the cluster already keeps, what it misses, and a checklist to close the gaps."
+keywords:
+  - "SOC 2 CC8.1 AI agents"
+  - "SOC 2 change management Kubernetes"
+  - "AI agent audit evidence"
+  - "Kubernetes audit log SOC 2"
+  - "EKS audit log change management"
+  - "AI agent change approval evidence"
+---
+
+When an AI agent patches a Deployment, that is a production change, and your change-management control has to cover it. Much of the advice on this topic stops at the pull request. This guide covers the part after it: agents that write to a Kubernetes cluster through `kubectl`, an MCP tool or a controller. You will see what SOC 2 CC8.1 asks for, what the cluster already records, where the gaps are, and how to close them.
+
+<Note>
+  This is practical guidance, not audit advice. Your auditor decides what is sufficient for your scope. Sources were checked on 17 December 2026.
+</Note>
+
+## What CC8.1 asks for
+
+CC8.1 is the change-management criterion in the AICPA's Trust Services Criteria. It says the entity ["authorizes, designs, develops or acquires, configures, documents, tests, approves, and implements changes"](https://kirkpatrickprice.com/video/soc-2-academy-change-management-best-practices/) to infrastructure, data, software and procedures to meet its objectives.
+
+Two things follow:
+
+- **It does not mention who or what makes the change.** An agent's patch is a change to infrastructure like any other.
+- **It does not prescribe a method.** The points of focus beneath it, such as authorizing, tracking, testing, approving and handling emergency changes, are [not mandatory controls](https://drata.com/learn/soc-2/trust-services-criteria-revised-points). You describe your own control, then show that it ran.
+
+That second point matters most. If your written control says "a person approves every production change" and an agent changes production without one, you have an exception, however good the change was.
+
+<Info>
+  The criteria may change. The AICPA has proposed [2027 Trust Services Criteria](https://www.aicpa-cima.com/news/article/aicpa-proposes-update-of-soc-2-r-trust-services-criteria-to-enhance-the-relevance-usability-and-value-of-cpas-reports) with new points of focus on AI, including automated decision-making. Comments close on 15 January 2027. If approved, they apply to engagements beginning on or after 31 December 2027.
+</Info>
+
+## Six questions to answer for every agent change
+
+Pick any change an agent made last month. Can you answer these from records, without asking anyone?
+
+| Question | Where the answer usually lives |
+| --- | --- |
+| What exactly was proposed? | A pull request, or only the agent's session log |
+| Was it checked before it ran, and what did the check say? | CI logs, if it went through CI |
+| Who or what authorized it? | A chat message, a client prompt, or nowhere |
+| What actually ran, and as which identity? | The Kubernetes audit log, if it is turned on |
+| Did it work? | A dashboard that has since moved on |
+| Was it inside the rules in force that day? | A policy file that has been edited since |
+
+Several systems hold the answers, and nothing joins them. That is the real gap.
+
+## What the cluster already records
+
+Kubernetes audit logging gives you the fourth answer. On Amazon EKS it is [off by default](https://docs.aws.amazon.com/eks/latest/userguide/control-plane-logs.html), so turn it on for each cluster in scope:
+
+```bash
+aws eks update-cluster-config --region us-east-1 --name my-cluster \
+  --logging '{"clusterLogging":[{"types":["audit"],"enabled":true}]}'
+```
+
+CloudWatch charges apply. A change made before you turned it on leaves no audit event, so do this before your audit period starts.
+
+If each agent has its own identity, this CloudWatch Logs Insights query lists the writes it made:
+
+```text
+fields @timestamp, verb, objectRef.namespace, objectRef.resource, objectRef.name, responseStatus.code, auditID
+| filter @logStream like "kube-apiserver-audit"
+| filter user.username = "system:serviceaccount:agents:deploy-bot"
+| filter verb in ["create", "update", "patch", "delete", "deletecollection"]
+| filter requestURI not like "dryRun="
+| sort @timestamp desc
+```
+
+For an agent that signs in with an IAM role, filter on the username its EKS access entry maps to.
+
+The `dryRun` filter matters. A server-side dry run reaches the API server as a write request, so without the filter your list includes changes that never happened.
+
+## What the audit log cannot tell you
+
+**It does not know about approval.** The log says the request was allowed by RBAC. That is permission, not authorization of this change.
+
+**It does not always show what changed.** The [audit policy EKS uses](https://docs.aws.amazon.com/eks/latest/best-practices/auditing-and-logging.html) logs request and response bodies for common types such as Deployments. For Secrets, ConfigMaps and any API group it does not list, which includes most custom resources, it logs metadata only. You can prove that an agent patched a ConfigMap at 02:14. You cannot show the content from the log. Keep the exact manifest elsewhere.
+
+**It does not separate an agent from a person who shares its credentials.** If an agent runs with an engineer's kubeconfig, the log names the engineer.
+
+**It does not say whether the change worked.** A `200` means the API server accepted the request.
+
+## Build evidence that answers all six
+
+### 1. Give each agent its own identity
+
+Use one identity per agent and environment, never a borrowed kubeconfig. Without this, nothing later can be attributed. The [guide to stopping agents breaking production](/guides/stop-ai-agents-breaking-production-kubernetes) covers the RBAC side.
+
+### 2. Write down who may authorize what
+
+State it in your change policy, in plain terms. For example: a named person approves every agent change in production. In staging, an agent may act alone inside a written policy that lists namespaces, change types and an hourly limit. Version that policy, and record the version with each change. An agent must never approve its own change.
+
+### 3. Bind the approval to the exact change
+
+Hash the manifest at approval, and compare the hash before the write. If the agent edits the YAML afterward, the approval no longer applies. An approval that says "fix the memory issue" is not evidence for whatever ran next.
+
+### 4. Keep one record per change
+
+Put a change ID on the object as an annotation and use the same ID in the record. For types whose bodies are logged, the ID then appears in the audit event too. A useful record is small. This one is an example format, not a standard:
+
+```yaml
+change_id: chg-2041
+proposed_by: system:serviceaccount:agents:deploy-bot
+target: prod-east / payments / deployment/payments-api
+manifest_sha256: "<hash of the exact bytes>"
+check: { result: go, missing_evidence: [], at: "2026-12-17T14:02:10Z" }
+authorized_by: jane@example.com   # or policy id and version
+applied: { at: "2026-12-17T14:05:31Z", audit_id: "<auditID>" }
+outcome: { result: verified, observed_at: "2026-12-17T14:08:02Z" }
+```
+
+Store it where nobody, including the agent, can edit past entries. Record refusals and failed changes as well. A log with only successes is hard to trust.
+
+### 5. Decide how emergencies work
+
+Emergency changes are one of the points of focus, and they are when an agent is most tempting. Decide now who can authorize an agent at 2 a.m., and what gets reviewed the next day.
+
+### 6. Reconcile every month
+
+Run the query above and match each write to a change record. A write with no record is a change that went around your control. Finding it yourself, and noting what you did about it, is far better than having an auditor find it.
+
+## Checklist
+
+- Audit logging is on for every cluster in scope, with retention longer than the audit period
+- Each agent has its own identity per environment
+- The change policy names agents and says who can authorize them
+- Approvals are bound to a hash of the exact change
+- One append-only record per change, including refused and failed ones
+- Manifests for ConfigMaps and custom resources are kept outside the audit log
+- The emergency path is written down
+- Monthly reconciliation of cluster writes against change records
+
+## Where ChangeGuard AI fits
+
+ChangeGuard AI helps you evidence change-management controls for the changes that go through it. It does not make you pass an audit, and it [holds no SOC 2 report or other certification itself](/security/testing-and-assurance).
+
+Every judged change gets a [permanent record](/start-here/the-change-record): what was proposed, the SHIP, HOLD or BLOCK verdict with its reasons, the evidence available at the time, and the reported outcome. Verdicts are append-only. A missing outcome reads as "not reported", never as fine.
+
+When ChangeGuard AI carries out a fix, the record also names [the person who approved it, or the policy ID and version](/autonomy/audit-trail), and the single-use [Permit](/govern/permit) it ran under. API keys cannot approve. With the Cloud Executor, the Permit ID is also the AWS session name in your own CloudTrail, which joins the two records. You can [export the audit trail](/security/compliance) as CSV or JSON.
+
+Preflight and pull-request verdicts are on every plan. Execution needs Professional or above. Writes that go around ChangeGuard AI are not on its record, so keep the monthly reconciliation.
+
+<Columns cols={2}>
+  <Card title="Run a free Preflight" icon="play" href="/start-here/first-preflight">
+    A real verdict in about two minutes, with nothing to connect.
+  </Card>
+
+  <Card title="Watch the live demo" icon="circle-play" href="https://demo.changeguard.ai">
+    The full path, recorded against a real environment.
+  </Card>
+</Columns>
