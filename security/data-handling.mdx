@@ -7,23 +7,28 @@ description: "How ChangeGuard AI encrypts, stores, and protects your cluster dat
 
 ### In Transit
 
-Connections that cross the internet are encrypted with TLS 1.2 or higher. Two hops inside ChangeGuard AI's own infrastructure are not yet encrypted:
+Connections to ChangeGuard AI are encrypted with TLS 1.3. Inside ChangeGuard AI's own infrastructure every network hop that carries your data is encrypted too, and from the Cloudflare Tunnel on each of them accepts only a hybrid post-quantum key exchange (ML-KEM-768 combined with X25519 or P-256):
 
-- **Agent → ChangeGuard AI:** The agent's HTTP client enforces `MinVersion: TLS 1.2`. Connections to plain HTTP are rejected.
-- **Browser → Azure Front Door:** HTTPS is enforced at Azure Front Door, which redirects HTTP to HTTPS. HSTS headers instruct browsers to always use HTTPS (`max-age=31536000`).
-- **Azure Front Door → application:** Requests reach the application over Azure Private Link inside Microsoft's network. This hop is plain HTTP today; it is not encrypted with TLS.
-- **Between services in the cluster:** Services talk over plain HTTP inside the cluster network, limited by Kubernetes network policies. This traffic is not encrypted with TLS today.
-- **Backend → Database:** PostgreSQL connections use TLS (`sslmode=require`). The server certificate is not yet verified (`verify-full` is not in use).
+- **Agent → ChangeGuard AI:** the agent connects over HTTPS. Its HTTP client requires TLS 1.2 or higher, and the edge accepts TLS 1.3 only, so the connection is TLS 1.3.
+- **Browser → Cloudflare:** Cloudflare is the edge for `app.changeguard.ai` and `api.changeguard.ai`. It accepts TLS 1.3 only and redirects HTTP to HTTPS. HSTS headers instruct browsers to always use HTTPS (`max-age=31536000`). A client that offers the hybrid key exchange `X25519MLKEM768` gets it. A client that does not still connects, with a classical key exchange.
+- **Cloudflare → application:** requests travel through a Cloudflare Tunnel, which requires a post-quantum key agreement, and then to the application over TLS 1.3 with a hybrid ML-KEM key exchange only. Cloudflare terminates TLS, so it can read a request before it passes it on, as any edge or load balancer can. The `changeguard` CLI can seal its requests so that they stay encrypted through the edge; see [Post-quantum cryptography](/security/post-quantum-cryptography#sealed-cli-requests).
+- **Between services in the cluster:** mutual TLS 1.3 with a hybrid ML-KEM key exchange only. Each service accepts only the callers it names, and Kubernetes network policies close the plain HTTP ports between pods.
+- **Backend → Database:** TLS 1.3 with a hybrid ML-KEM key exchange only. The backend verifies the server's certificate and name (`sslmode=verify-full`), and the database refuses a connection without TLS.
+- **ChangeGuard AI → AWS, your AWS account and other services:** outbound connections leave through a gateway that allows only named destinations and requires TLS 1.3 with a hybrid ML-KEM key exchange. GitHub does not offer one and is the one named exception.
 
 ### At Rest
 
-- **Database:** Azure Database for PostgreSQL with AES-256 encryption at rest using Microsoft-managed keys, backups included. All tables, including scores, audit entries, API key hashes and integration configs, are encrypted on disk.
+- **Customer content:** encrypted in the backend with AES-256-GCM before it is written to the database, with a key derived for each value. This covers scan results, environment snapshots, change records and diffs, verdict reasons, incidents and their conversations, Permits and execution reports, code graphs, integration, notification and webhook settings, and member email addresses. A stored value opens only in the place it was written (workspace, table, column and row).
+- **What the database can still read:** the fields it filters, joins or sorts on (names, namespaces, states, times, and identifiers such as workload names and image digests), settings such as an environment's mode and Auto policy, the embedding vectors it searches, and the shape of the data: which rows exist, when they changed and how large they are. Append-only records such as audit entries and verdicts that were written before a field was first encrypted in December 2026 were not rewritten.
+- **Data keys:** generated in AWS and kept in AWS Secrets Manager. They are never stored in a Kubernetes Secret, the database or a log; the services that use them hold them in memory while they run.
+- **Database storage:** PostgreSQL runs on an Azure managed disk, which Azure encrypts at rest with 256-bit AES and platform-managed keys.
+- **Backups:** compressed and encrypted with AES-256 on the database server before they are sent to Amazon S3 (US East, N. Virginia).
 - **API Keys:** Stored as bcrypt hashes, not reversible. The plaintext key exists only in memory during the initial creation response.
 - **Integration Tokens:** GitLab tokens are stored encrypted in the database; GET responses mask tokens (first 4 + last 4 characters visible). GitHub stores no customer token at all — the integration is a GitHub App installation, and each workflow run authenticates with a short-lived identity token GitHub issues to it.
 
 ## Data Retention
 
-Snapshot data is held in memory and replaced every 10 seconds when the agent pushes a new snapshot. Only the latest snapshot per cluster is retained.
+Only the latest snapshot per cluster is retained. It is held in memory and, encrypted as described above, in the database, and each new snapshot replaces the one before. The Edge agent pushes one every 10 seconds by default.
 
 Score history is persisted in PostgreSQL and retained indefinitely. You can export score history and full cluster reports as CSV or JSON at any time from the dashboard.
 
@@ -64,13 +69,15 @@ Every AI capability reaches Amazon Bedrock through one router in the control pla
 | Incident workspace (`@changeguard-ai` replies, summaries) | The incident's record and the conversation it is asked about | Anything outside that incident |
 | Root-cause analysis | The incident's evidence and, where a repository is indexed, the Code Graph as the code behind the change | Source code |
 
+Before any text is sent to a model, ChangeGuard AI removes values shaped like credentials from it: API keys and tokens in common formats, bearer tokens, credentials inside URLs, and settings that hold access keys, private keys or client secrets. A model's answer passes through the same filter. The filter matches known shapes, so it is not a guarantee for a secret in an unusual format.
+
 ### Tenant memory (Engineering Experience)
 
 Engineering Experience recalls your workspace's own history: terminal outcomes of past fixes on the same target, and strongly similar past incidents found by comparing stored embeddings. The embeddings are computed on Amazon Bedrock, stored per tenant under the same row-level security as everything else, and deleted with the tenant. Memory is retrieval, not retraining: no model, threshold, policy or prompt is modified by an outcome, and one tenant's history never informs another's.
 
 ### Code Graph
 
-Off until you enable `codeGraph.enabled` in the Edge chart. The indexer is a CronJob in your cluster, pinned to a verified deterministic release and running as non-root with all capabilities dropped. It clones the repositories you list with a credential you hold (an HTTPS token or an internal mirror) and posts only the graph to `POST /api/ingest/codegraph` with the environment's agent key, under the same enrollment boundary as every other ingest. Nothing about the credential leaves the cluster. Graphs are stored per tenant under row-level security, capped at 32 MiB each with five snapshots per repository; a graph with no nodes or with id-less nodes is rejected and never replaces a good snapshot. Turning the Code Graph off in **Settings → Engineering assistance** stops ingest, queries and the code context in root-cause analysis.
+Off until you enable `codeGraph.enabled` in the Edge chart. The indexer is a CronJob in your cluster, pinned to a verified deterministic release and running as non-root with all capabilities dropped. It clones the repositories you list with a credential you hold (an HTTPS token or an internal mirror) and posts only the graph to `POST /api/ingest/codegraph` with the environment's agent key, under the same enrollment boundary as every other ingest. Nothing about the credential leaves the cluster. Graphs are stored per tenant under row-level security, with five snapshots per repository. A graph upload can be at most 10 MB today: the edge refuses a larger request, although the backend's own cap is 32 MiB; a graph with no nodes or with id-less nodes is rejected and never replaces a good snapshot. Turning the Code Graph off in **Settings → Engineering assistance** stops ingest, queries and the code context in root-cause analysis.
 
 ### Incident workspace
 
@@ -84,8 +91,8 @@ Any signed-in member of the tenant can read the workspace, comment, reply and me
 
 When you delete your account or a cluster is removed:
 
-- Cluster snapshot data is removed from memory immediately
+- Cluster snapshot data is removed from memory and from the database
 - Score history, audit entries, and configuration are deleted from the database via cascading foreign key constraints
 - API keys associated with the tenant are permanently deleted
 
-The production database keeps encrypted automated backups for disaster recovery with a 14-day retention period, so rows deleted from the database can persist in those backups for up to 14 days before they age out. Backups restore the whole database to a point in time; there is no per-tenant restore. Full-tenant erasure, including the data of the engineering-intelligence and investigation capabilities, goes through [support](mailto:support@changeguard.ai).
+The production database keeps encrypted backups for disaster recovery: three weekly full backups, with daily differentials and the write-ahead log between them. A row deleted from the database therefore stays in those backups until the third full backup after it expires, about three weeks, and a backup object removed from storage stays recoverable for 14 more days. Deleting data from the database does not remove it from the backups before then. Backups restore the whole database to a point in time; there is no per-tenant restore. Full-tenant erasure, including the data of the engineering-intelligence and investigation capabilities, goes through [support](mailto:support@changeguard.ai).
