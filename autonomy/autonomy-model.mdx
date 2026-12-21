@@ -9,8 +9,8 @@ ChangeGuard is **autonomous-capable by design and human-controlled by default**.
 
 | Mode | What ChangeGuard may do | What must exist before anything executes |
 | --- | --- | --- |
-| **Advise** (default) | Detect, diagnose, propose the exact fix, prepare it for execution, and — once authorized — execute and verify it | A **human authorization**: a signed-in operator, admin or owner approves this exact change. API keys cannot approve. |
-| **Auto** (opt-in) | Everything in Advise, plus authorize its own proposal **inside an explicit policy** | A complete, non-empty **execution policy** for this environment — namespaces, fix types, a confidence floor, an hourly cap — with a policy id and version. Outside the policy, the change waits for a human exactly as in Advise. |
+| **Advise** (default) | Detect, diagnose, propose the exact fix, prepare it for execution, and — once authorized — execute and verify it | A **human authorization**: a signed-in operator, admin or owner approves this exact change and confirms it with a passkey. API keys cannot approve. |
+| **Auto** (opt-in) | Everything in Advise, plus authorize its own proposal **inside an explicit policy** | A complete, non-empty **execution policy** for this environment — namespaces, fix types, a confidence floor, an hourly cap — with a policy id and version, confirmed with a passkey when it is put in place. Outside the policy, the change waits for a human exactly as in Advise. |
 
 Either way, authority becomes a [ChangeGuard Permit](/govern/permit) bound to the exact action, and an [Executor](/execute/cloud-executor) carries out only the permitted action. Judgment never authorizes; a verdict of SHIP is a belief, not a grant.
 
@@ -24,7 +24,7 @@ Open the environment in **Connected environments** (or the environment panel at 
 
 ## Advise — the default
 
-When ChangeGuard proposes a fix, the change appears as **Awaiting approval** with **Approve** and **Reject**. Approving records your identity and binds the canonical hash of the exact action; ChangeGuard then issues a Permit and the Executor applies the fix. The record keeps _proposed by changeguard-agent · approved by ‹you›_ permanently, together with the Permit and its outcome. Rejecting keeps the record too, with the reason.
+When ChangeGuard proposes a fix, the change appears as **Awaiting approval** with **Approve** and **Reject**. Approving asks you to confirm with your passkey, which signs the exact action ([Passkeys](/security/authentication#passkeys)). It records your identity and binds the canonical hash of that action; ChangeGuard then issues a Permit and the Executor applies the fix. The record keeps _proposed by changeguard-agent · approved by ‹you›_ permanently, together with the Permit and its outcome. Rejecting keeps the record too, with the reason.
 
 A fix that is applied is verified against fresh evidence before it is called successful; a fix that fails verification is handed back to a human. Nothing in Advise executes on ChangeGuard's say-so.
 
