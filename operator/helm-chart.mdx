@@ -81,6 +81,8 @@ The chart, the operator and agent images, and a CycloneDX SBOM for each are sign
 cosign verify --key https://charts.changeguard.ai/cosign.pub <image-or-chart>
 ```
 
+The current chart, its images, the installers and the CLI also carry a post-quantum signature: an ML-DSA-65 signed statement for each, listed at [install.changeguard.ai/statements/index.json](https://install.changeguard.ai/statements/index.json). The installers check what they download against its statement: the key they pin and the digest always, and the signature itself where OpenSSL 3.5 or later is present. Set `CG_REQUIRE_MLDSA=1` to make an installer stop when it cannot check the signature. To check by hand, see [Post-quantum cryptography](/security/post-quantum-cryptography#check-it-yourself).
+
 ## Upgrade
 
 ```bash
