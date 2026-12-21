@@ -7,6 +7,8 @@ description: "Audit trail, security headers, and compliance readiness"
 
 Every significant action in ChangeGuard AI is recorded in an immutable audit trail. The application backend can append new entries but does not have the privilege to modify or delete existing ones — audit history is append-only at the database grant level, not just by application convention. Even an elevated session inside the backend cannot rewrite history.
 
+Since 16 December 2026 the audit record is also tamper-evident. Every audit entry, Permit event, remediation step and administrator action is a link in a SHA-256 hash chain, one chain per record type and workspace, and the database refuses to update an audit row for every role, its owner included. Every ten minutes an independent job recomputes every chain and signs a checkpoint with two keys in AWS KMS, ECDSA P-256 and ML-DSA-65. Checkpoints are stored in Amazon S3 under Object Lock in compliance mode for 400 days, where nobody can change or delete them. A row changed, deleted or reordered after a checkpoint recorded it is found by the next run. Two limits: a change made in the ten minutes before a checkpoint, to rows that checkpoint then records, is not detected, and the checkpoints prove the record from 16 December 2026 on, not the rows written before.
+
 Recorded actions include:
 
 - Pre-flight verdict decisions (SHIP, HOLD, BLOCK)
@@ -49,7 +51,7 @@ The ChangeGuard AI dashboard enforces modern security headers on every response:
 | Header | Value | Purpose |
 | --- | --- | --- |
 | `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` | Forces HTTPS for 1 year, prevents downgrade attacks |
-| `Content-Security-Policy` | Restricts scripts, styles, and connections to self \+ API | Prevents XSS and data exfiltration |
+| `Content-Security-Policy` | Restricts scripts, styles and connections to the app itself, the API and `cdn.tailwindcss.com` (scripts). Inline scripts and styles are allowed | Limits where code is loaded from and where data can be sent |
 | `X-Frame-Options` | `SAMEORIGIN` | Prevents clickjacking via iframes |
 | `X-Content-Type-Options` | `nosniff` | Prevents MIME type sniffing |
 | `X-XSS-Protection` | `1; mode=block` | Legacy XSS filter (defense in depth) |
@@ -81,10 +83,10 @@ ChangeGuard AI does **not** currently hold SOC 2, ISO 27001, FedRAMP or any othe
 
 | Category | Controls |
 | --- | --- |
-| **Security** | TLS everywhere, bcrypt hashing, RBAC, rate limiting, WAF, CORS, CSP, HSTS; environment-scoped execution identity with no long-lived AWS keys; KMS-signed, single-use Permits |
-| **Availability** | Azure Kubernetes Service with nodes in two availability zones, Azure Database for PostgreSQL with automated backups (14-day retention), health monitoring |
-| **Confidentiality** | AES-256 at rest, tenant isolation enforced in the database, no secret collection, token masking |
-| **Processing Integrity** | Append-only audit trail on every decision and every Permit event, deterministic scoring, observation required for VERIFIED |
+| **Security** | TLS 1.3 at the edge and on every network hop inside the platform, with a hybrid ML-KEM key exchange required from the edge inward; mutual TLS between services; an outbound allowlist; bcrypt hashing, RBAC, passkeys, rate limiting, WAF, CORS, CSP, HSTS; environment-scoped execution identity with no long-lived AWS keys; KMS-signed, single-use Permits |
+| **Availability** | Azure Kubernetes Service with nodes in two availability zones; one PostgreSQL instance with a weekly full backup, daily differentials and continuous log archiving to Amazon S3; health monitoring. A lost node is recovered in minutes; a lost zone or disk is a restore from backup |
+| **Confidentiality** | Customer content encrypted with AES-256-GCM before it is stored, encrypted backups, tenant isolation enforced in the database, no secret collection, token masking |
+| **Processing Integrity** | Append-only, hash-chained audit trail on every decision and every Permit event, with signed checkpoints; deterministic scoring; observation required for VERIFIED |
 | **Privacy** | Data minimization, no PII collection beyond login email, cascading deletion |
 
 <Info>
