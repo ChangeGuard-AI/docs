@@ -74,6 +74,10 @@ changeguard-check:
 
 The response carries `verdict`, `csc`, `reasons` (plain language), `environment_evidence` (`present` or `absent`), `environment_state` (`fresh`, `stale`, `unknown`, `unnamed`), and `verdict_id` / `change_id` — the identity you use to report the outcome. The full schema is in the [OpenAPI spec](https://api.changeguard.ai/api/openapi-judgment.yaml).
 
+<Note>
+  The request body, manifest included, can be at most 8 KB today. A larger request is refused with `413` before it is judged. See [Request size](/api-reference/overview#request-size).
+</Note>
+
 ## The verdicts
 
 - **SHIP** — verified against current evidence; nothing critical stands in its way.
