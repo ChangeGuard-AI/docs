@@ -127,7 +127,8 @@
               "security/data-handling",
               "security/authentication",
               "security/api-keys",
-              "security/compliance"
+              "security/compliance",
+              "security/post-quantum-cryptography"
             ]
           },
           {
