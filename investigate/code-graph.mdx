@@ -15,7 +15,7 @@ It is generally available on every plan, and it is **off until you turn it on in
 | The cloned repositories and every line of source | The graph: symbol names, file paths, relation edges, the commit SHA, counts |
 | Any credential the clone used | Nothing about the credential |
 
-The indexer runs as a CronJob from a pinned [graphify](https://pypi.org/project/graphifyy/) release (`0.9.103`, verified deterministic: two runs of the same commit produce the same graph), as non-root with all capabilities dropped. The report is capped at 64 KiB and a graph at 32 MiB; five snapshots per repository are kept and older ones pruned.
+The indexer runs as a CronJob from a pinned [graphify](https://pypi.org/project/graphifyy/) release (`0.9.103`, verified deterministic: two runs of the same commit produce the same graph), as non-root with all capabilities dropped. The report is capped at 64 KiB and a graph at 32 MiB, and an upload larger than 10 MB is refused at the edge today; five snapshots per repository are kept and older ones pruned.
 
 ## Turn it on
 
