@@ -40,6 +40,8 @@ Every object the install creates carries the environment's instance label and an
 
 An Executor installed before per-environment names, or one that does not speak `permit-v1`, is served nothing and the environment reads **Local Executor · upgrade required**. Reinstall it from the Execution section; the old objects can then be removed by deleting exactly its own Deployment, ServiceAccount, credential Secret and bindings, and revoking its API key. Never delete a namespace the evidence collector shares.
 
+Every Permit is signed twice, with ES256 and ML-DSA-65, and an Executor must verify both and refuse a Permit that lacks the second signature. An install generated today does. A Local Executor installed before that requirement is sent no Permit: **Verify execution access** fails on the Permit verification check and tells you to reinstall the Local Executor from the Execution section. See [Post-quantum cryptography](/security/post-quantum-cryptography).
+
 ## Stopping it
 
 Scale the Deployment to zero or delete the manifest, revoke its API key, shrink its RoleBindings, or disable execution for the environment in ChangeGuard. Queued work simply holds; nothing executes without a consumed Permit, and a silent attempt is recorded as unreported and fails to a human — it is never assumed to have worked.
