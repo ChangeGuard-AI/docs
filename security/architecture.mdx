@@ -14,39 +14,44 @@ Evidence:
 
 ## Architecture
 
-The ChangeGuard AI platform runs on Microsoft Azure in the Central US region. Permit signing keys stay in AWS KMS and AI analysis runs on Amazon Bedrock. The Edge evidence path is outbound only: a read-only collector and the optional scanners in your cluster push findings over TLS 1.2+, and evidence collection opens no inbound connection to your infrastructure.
+The ChangeGuard AI platform runs on Microsoft Azure in the Central US region, behind Cloudflare. Permit signing keys stay in AWS KMS, AI analysis runs on Amazon Bedrock, and encrypted database backups are kept in Amazon S3. The Edge evidence path is outbound only: a read-only collector and the optional scanners in your cluster push findings over TLS 1.3, and evidence collection opens no inbound connection to your infrastructure.
 
 ```mermaid
 flowchart LR
   subgraph cluster["Your Kubernetes cluster"]
     edge["ChangeGuard Edge collector, optional and read-only"]
   end
+  cf["Cloudflare: TLS 1.3 and web application firewall"]
   subgraph azure["ChangeGuard AI platform on Microsoft Azure"]
-    afd["Azure Front Door Premium with WAF"]
     aks["Backend on Azure Kubernetes Service"]
-    db[("Azure Database for PostgreSQL")]
+    db[("PostgreSQL in the same cluster")]
   end
   subgraph aws["Amazon Web Services"]
     kms["AWS KMS: Permit signing"]
     bedrock["Amazon Bedrock: AI analysis"]
+    s3["Amazon S3: encrypted database backups"]
   end
-  edge -- "HTTPS, TLS 1.2+, outbound only" --> afd
-  afd -- "Private Link" --> aks
-  aks -- "TLS required" --> db
+  edge -- "HTTPS, TLS 1.3, outbound only" --> cf
+  cf -- "Cloudflare Tunnel" --> aks
+  aks -- "TLS 1.3, hybrid ML-KEM only" --> db
   aks --> kms
   aks --> bedrock
+  db --> s3
 ```
 
 ## Data Flow
 
-The Edge collector connects outbound only. Telemetry is encrypted in transit (TLS 1.2+) and at rest (AES-256), with no inbound path into your cluster for evidence.
+The Edge collector connects outbound only. Telemetry is encrypted in transit (TLS 1.3) and at rest (AES-256), with no inbound path into your cluster for evidence.
 
 Every component in this chain enforces encryption:
 
-- **Collector → Backend:** TLS 1.2+ enforced in the collector's HTTP transport configuration. It will not downgrade to plain HTTP.
-- **Azure Front Door:** managed TLS certificates, and HTTP requests are redirected to HTTPS. Its Web Application Firewall runs the Microsoft Default Rule Set 2.1 in prevention mode, and Front Door reaches the backend over Private Link.
-- **Backend → Database:** PostgreSQL connections use `sslmode=require`. All queries are encrypted in transit.
-- **Database at rest:** AES-256 encryption with Microsoft-managed keys on Azure Database for PostgreSQL, backups included. Storage encryption cannot be turned off.
+- **Collector → ChangeGuard AI:** the collector's HTTP transport requires TLS 1.2 or higher and will not downgrade to plain HTTP. The edge accepts TLS 1.3 only, so the connection is TLS 1.3.
+- **Cloudflare:** the edge for `app.changeguard.ai` and `api.changeguard.ai`. It accepts TLS 1.3 only, redirects HTTP to HTTPS, and agrees a hybrid post-quantum key exchange (`X25519MLKEM768`) with every client that offers one. Its web application firewall runs the Cloudflare Managed Ruleset and the OWASP Core Ruleset. Requests reach the platform through a Cloudflare Tunnel that the platform opens outbound. The tunnel is the only way in.
+- **Inside the platform:** every network hop from the tunnel on uses TLS 1.3 and accepts a hybrid ML-KEM key exchange only. Services authenticate each other with mutual TLS, and each accepts only the callers it names. Outbound connections leave through a gateway that allows only named destinations.
+- **Backend → Database:** PostgreSQL accepts TLS 1.3 with a hybrid ML-KEM key exchange and nothing else. The backend verifies the server's certificate and name (`sslmode=verify-full`) against a certificate authority it pins.
+- **Database at rest:** customer content is encrypted in the backend with AES-256-GCM before it is stored, and backups are encrypted with AES-256 before they leave the database server. See [Data handling](/security/data-handling).
+
+What is post-quantum and what is not is listed in [Post-quantum cryptography](/security/post-quantum-cryptography).
 
 ## Network Requirements
 
@@ -62,25 +67,27 @@ No inbound connectivity is required for evidence. No LoadBalancer, Ingress, or N
 
 Acting on an environment is the only path that is not read-only, and it is governed end to end:
 
-- **Human-controlled by default.** Every environment starts in **Advise**: a signed-in operator must approve each change. **Auto** is opt-in and bounded by an explicit per-environment policy; outside the policy it falls back to Advise.
+- **Human-controlled by default.** Every environment starts in **Advise**: a signed-in operator must approve each change and confirm the approval with a passkey. **Auto** is opt-in and bounded by an explicit per-environment policy, which is confirmed with a passkey when it is put in place; outside the policy it falls back to Advise.
 - **A separate, environment-scoped identity.** The Cloud Executor assumes a role in your account — `ChangeGuardExecutor-<environment-instance>` — that carries **no AWS permissions**, admits only ChangeGuard's Cloud Executor with a ChangeGuard-issued external ID, and is assumed for 15 minutes with the Permit id as the session name. An EKS access entry maps it to a per-environment Kubernetes group that holds only `get`/`list`/`patch` on workloads in the namespaces you chose. **No long-lived AWS access keys exist anywhere in the model.**
 - **No cluster-admin, no Secrets.** The Executor cannot delete, create, exec, read Secrets, write RBAC, impersonate or use wildcards — and **Verify execution access** proves those denials before the path is usable.
-- **KMS-backed Permit signing, single use.** Authority reaches the Executor only as a Permit signed by a key in AWS KMS, bound to one action, one target, one environment, one approval or policy and a window of minutes, consumed exactly once before any write.
+- **KMS-backed Permit signing, single use.** Authority reaches the Executor only as a Permit signed twice by keys in AWS KMS (ES256 and the post-quantum ML-DSA-65), bound to one action, one target, one environment, one approval or policy and a window of minutes, consumed exactly once before any write. Only a dedicated signer may use those keys; the backend that faces the internet cannot sign.
 - **Observation required for VERIFIED.** An applied action is never called successful until fresh evidence from the environment shows the permitted state, healthy.
 
-Details: [ChangeGuard Permit](/govern/permit) · [Permit security](/security/permit-security) · [Tenant and environment isolation](/security/environment-isolation) · [Execution authority and least privilege](/autonomy/rbac-boundaries) · [Testing and assurance](/security/testing-and-assurance).
+Details: [ChangeGuard Permit](/govern/permit) · [Permit security](/security/permit-security) · [Post-quantum cryptography](/security/post-quantum-cryptography) · [Tenant and environment isolation](/security/environment-isolation) · [Execution authority and least privilege](/autonomy/rbac-boundaries) · [Testing and assurance](/security/testing-and-assurance).
 
 ## Infrastructure
 
 | Component | Service | Details |
 | --- | --- | --- |
 | Compute | Azure Kubernetes Service (AKS), Central US | Dedicated namespace, Microsoft Entra authorization with local accounts disabled, nodes in two availability zones |
-| Database | Azure Database for PostgreSQL | Private network access only, TLS 1.2+ required, AES-256 at rest including backups, 14-day backup retention |
-| Edge and WAF | Azure Front Door Premium | Managed TLS certificates, HTTP to HTTPS redirect, Microsoft Default Rule Set 2.1 in prevention mode, Private Link to the backend |
-| Permit signing | AWS KMS | ES256 and NIST ML-DSA-65 keys that never leave KMS |
+| Database | PostgreSQL 18, run by ChangeGuard AI in the same cluster | One instance, reachable only from inside the cluster. TLS 1.3 with a hybrid ML-KEM key exchange only. Customer content is encrypted before it is stored |
+| Database backups | Amazon S3, US East (N. Virginia) | A full backup weekly, a differential daily and the write-ahead log within 60 seconds, all encrypted with AES-256 before they leave the database server |
+| Edge and WAF | Cloudflare | TLS 1.3 only, HTTP to HTTPS redirect, Cloudflare Managed Ruleset and OWASP Core Ruleset, Cloudflare Tunnel to the cluster |
+| Permit signing | AWS KMS | ES256 and NIST ML-DSA-65 keys that never leave KMS and that only a dedicated signer may use |
+| Data keys | AWS Secrets Manager | The keys that encrypt customer content. Generated in AWS and never stored in a Kubernetes Secret, the database or a log; the services that use them hold them in memory |
 | AI analysis | Amazon Bedrock | See [Data handling](/security/data-handling) |
 | DNS | Cloudflare |  |
-| Agent Distribution | AWS ECR Public | Signed container images |
+| Agent Distribution | AWS ECR Public and `install.changeguard.ai` | Container images and the Helm chart signed with cosign. The current installers, CLI, chart and images also carry an ML-DSA-65 signed statement |
 | Security Headers | HSTS, CSP, X-Frame-Options | Enforced on all dashboard responses |
 
 ## Multi-Tenant Isolation
@@ -106,4 +113,4 @@ All outbound webhook URLs (Slack, Teams, notification channels) are validated be
 - Loopback and link-local addresses blocked (127.x, 169.254.x, localhost)
 - Cloud metadata endpoints blocked (169.254.169.254, metadata.google)
 
-This prevents malicious webhook configurations from being used to probe internal networks.
+This prevents malicious webhook configurations from being used to probe internal networks. Every outbound call then leaves through a gateway that connects only to named destinations at public addresses, so a destination that is not on its list is not reached. See [Notifications](/platform/notifications).

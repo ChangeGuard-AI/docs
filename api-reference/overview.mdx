@@ -64,4 +64,15 @@ All responses are JSON. Errors return:
 
 ## Rate Limits
 
-No rate limits are currently enforced for authenticated requests. The WAF rate-limits unauthenticated requests to 2000/5min per IP.
+Requests are limited at several layers. A request over a limit is answered `429 Too Many Requests`.
+
+| What | Limit |
+| --- | --- |
+| All requests, per calling IP address | About 2,000 in 5 minutes, with short bursts allowed |
+| Sign-in and sign-up, per calling IP address | 5 sign-in attempts in 5 minutes and 3 sign-ups in 10 minutes. See [Authentication & Access Control](/security/authentication#rate-limiting) |
+| Agent ingest, per workspace | 600 requests a minute across the ingest endpoints |
+| Preflight judgments, per workspace | 60 a minute and 4 at a time, across the console and `/api/cicd/preflight`. The answer carries `Retry-After` |
+
+## Request Size
+
+A request body can be at most 8 KB and a query string at most 2 KB. Agent ingest is the exception: it accepts bodies up to 10 MB. A larger request is refused at the edge before it reaches the API, with `413` for a body and `403` for a query string, and that answer is not JSON. The limit includes the manifest you send to `/api/cicd/preflight`.

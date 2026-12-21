@@ -1,11 +1,11 @@
 ---
 title: "Authentication & Access Control"
-description: "Sessions, passwords, roles, and rate limiting"
+description: "Sessions, passwords, passkeys, roles, and rate limiting"
 ---
 
 ## Dashboard Authentication
 
-Users authenticate with email and password at `app.changeguard.ai`. Passwords are hashed with **bcrypt** (cost factor 10) before storage.
+Users authenticate at `app.changeguard.ai` with email and password, or with a [passkey](#passkeys). Passwords are hashed with **bcrypt** (cost factor 10) before storage.
 
 ### Password Requirements
 
@@ -24,6 +24,23 @@ All passwords — whether set during signup, password change, or team member cre
 - Automatic refresh extends the session when less than 10 minutes remain
 - Expired tokens are purged hourly from both in-memory cache and database
 - Password changes invalidate existing sessions
+
+## Passkeys
+
+A passkey (WebAuthn, with user verification required) does two things in ChangeGuard AI.
+
+**It signs you in without a password.** Choose **Sign in with a passkey** on the sign-in page.
+
+**It signs your decisions.** Approving a change to a cluster, and putting an environment in Auto, each ask you to confirm with your passkey. The passkey signs a statement that names exactly what you are deciding: for an approval, the workspace, the change, its environment and the hash of the exact action; for Auto, the environment and the hash of the exact policy. Without that signature the decision is refused (`passkey_required`), and the Permit signer verifies it again before it signs a [Permit](/govern/permit). A code fix that ships as a pull request is approved without a passkey, because it never runs on a cluster.
+
+Add and manage passkeys in **Settings → Passkeys**:
+
+- The first passkey an administrator adds is the workspace's root of trust.
+- Every later passkey waits until a passkey that is already trusted, yours or an administrator's, trusts it. Your first passkey also needs your password.
+- A lost passkey is revoked by its owner or by an administrator, and a new one is added and trusted the same way. If every administrator's passkey is lost, contact [support](mailto:support@changeguard.ai).
+- Registration asks your authenticator for an ML-DSA (post-quantum) passkey first and accepts ES256, EdDSA or RS256 from an authenticator that has none. Few authenticators offer ML-DSA today, so most passkeys are classical. The page names each passkey's algorithm.
+
+A passkey proves that a person holding a trusted passkey of that member confirmed the statement in a browser on `app.changeguard.ai` after it was shown. It does not prove that the person read it.
 
 ## Role-Based Access Control
 
