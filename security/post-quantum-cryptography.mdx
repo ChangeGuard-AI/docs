@@ -1,0 +1,129 @@
+---
+title: "Post-quantum cryptography"
+sidebarTitle: "Post-quantum cryptography"
+description: "Where ChangeGuard AI uses NIST post-quantum algorithms today, what they protect, what stays classical, and how to check it yourself."
+icon: "atom"
+keywords:
+  - "post-quantum"
+  - "quantum"
+  - "ML-KEM"
+  - "ML-DSA"
+  - "FIPS 203"
+  - "FIPS 204"
+  - "Permit signature"
+  - "TLS key exchange"
+---
+
+A large quantum computer would break the public-key algorithms most software relies on today: RSA and elliptic curves. Traffic recorded now could then be decrypted later, and signatures could be forged. ChangeGuard AI uses the two algorithms NIST standardized in 2024, ML-KEM (FIPS 203) for key exchange and ML-DSA (FIPS 204) for signatures, in the places listed on this page. Each is used together with a classical algorithm, never in place of one, so both would have to be broken.
+
+For most users nothing changes: there is no setting to turn on and no different API. The cases that can affect an environment are listed under [What it asks of your environment](#what-it-asks-of-your-environment). This page says what is covered, what is not, and how to check.
+
+## What is protected today
+
+| Where | How | Since |
+| --- | --- | --- |
+| Your connection to `app.changeguard.ai` and `api.changeguard.ai` | TLS 1.3 only, with the hybrid key exchange `X25519MLKEM768` (ML-KEM-768 combined with X25519) for every client that offers it | 14 December 2026 |
+| From the edge to the application | A Cloudflare Tunnel that requires a post-quantum key agreement, then TLS 1.3 that accepts a hybrid ML-KEM key exchange and nothing else | 14 December 2026 |
+| Between ChangeGuard AI's services | Mutual TLS 1.3 that accepts a hybrid ML-KEM key exchange and nothing else | 11 December 2026 |
+| Between the application and its database | TLS 1.3 that accepts a hybrid ML-KEM key exchange and nothing else | 16 December 2026 |
+| From ChangeGuard AI to AWS, including your AWS account and your cluster's API endpoint | TLS 1.3 with a hybrid ML-KEM key exchange, or no connection | 16 December 2026 |
+| [Permits](/govern/permit) | Two signatures over the same claims, ES256 and ML-DSA-65, with both keys in AWS KMS. An Executor must verify both | 5 December 2026 |
+| Releases of ChangeGuard AI's backend and services | Each image is signed twice, with ECDSA P-256 and ML-DSA-65, and both signatures are verified before it rolls out | 18 December 2026 |
+| What you download | An ML-DSA-65 signed statement for each current installer, CLI build, chart and image, which the installers check | 19 December 2026 |
+| [Audit checkpoints](/security/compliance#audit-trail) | Signed with ECDSA P-256 and ML-DSA-65 | 16 December 2026 |
+
+The hybrid key exchange inside the platform is ML-KEM-768 combined with X25519 (`X25519MLKEM768`) or with P-256 (`SecP256r1MLKEM768`). On every connection in the table except the first, a peer that offers only a classical key exchange is refused.
+
+## Clients that do not offer ML-KEM
+
+A browser, agent or script that does not offer the hybrid key exchange still connects to `app.changeguard.ai` and `api.changeguard.ai`, over TLS 1.3 with a classical key exchange. ChangeGuard AI does not turn such clients away, because not every browser and client offers ML-KEM yet. Only that first leg is affected: from the edge inward, every hop requires the hybrid key exchange.
+
+## How a Permit is signed twice
+
+- A dedicated signer signs each Permit with ES256 and signs the same claims a second time with ML-DSA-65. The second signature travels as a second compact token whose payload is byte for byte the first one's.
+- Both private keys stay in AWS KMS, and only the signer may use them.
+- If the ML-DSA-65 key cannot sign, no Permit is issued. ChangeGuard AI does not fall back to one signature.
+- An Executor verifies both signatures before it consumes a Permit and refuses one that lacks the second. An Executor that has not confirmed this is sent no Permit. The Cloud Executor is released with the requirement on. A Local Executor confirms it when you run **Verify execution access**; one installed before the requirement has to be installed again.
+- ChangeGuard AI checks the second signature again at consume, whatever the Executor sent, and refuses a Permit that was stored without one.
+- The public keys are published together at `GET /api/permits/keys`: the ES256 key as `kty: EC`, the ML-DSA-65 key as `kty: AKP`.
+
+Everything else about a Permit is unchanged: it is short-lived, single use, bound to one action in one environment, and revocable. See [Permit security](/security/permit-security).
+
+## Sealed CLI requests
+
+TLS ends at the edge, so Cloudflare can read a request before it passes it on. The `changeguard` CLI can close that gap for its own requests. With `CHANGEGUARD_SEALED=1`, or `"sealed": true` in its configuration file, it encrypts each request to the ChangeGuard AI backend itself, API key included, using HPKE with the hybrid X-Wing KEM (ML-KEM-768 with X25519) and AES-256-GCM. The edge and every hop in between see one opaque request, and the response comes back sealed the same way.
+
+Sealing is off unless you turn it on. Once on, it is all or nothing: a request that cannot be sealed fails, and it is never sent unsealed. A sealed request is still subject to the [request size limit](/api-reference/overview#request-size).
+
+## What it asks of your environment
+
+Almost nothing. Three cases are worth knowing:
+
+- **AWS Regions.** ChangeGuard AI connects to AWS in your account only where the STS and EKS endpoints agree the hybrid key exchange. On 15 December 2026 that was 28 of the 30 commercial Regions measured; `me-central-1` did not offer it. The product tells you when a Region is refused for this reason.
+- **Your cluster's API endpoint.** Fleet and the Cloud Executor connect to it only when it agrees TLS 1.3 with a hybrid ML-KEM key exchange. There is no classical fallback. Upstream Kubernetes offers that key exchange by default [from v1.33](https://www.kubernetes.dev/blog/2025/07/18/pqc-in-k8s/).
+- **A Local Executor installed before the second Permit signature was required.** It is sent no Permit until it is installed again from the Execution section. **Verify execution access** says so.
+
+The key exchange rules do not affect ChangeGuard Edge or a Local Executor: they run in your cluster and connect outward to `api.changeguard.ai`.
+
+## Check it yourself
+
+List the published Permit keys:
+
+```bash
+curl -s https://api.changeguard.ai/api/permits/keys
+```
+
+The response holds one key with `"kty":"EC"` and `"alg":"ES256"`, and one with `"kty":"AKP"` and `"alg":"ML-DSA-65"`. It lists both algorithms under `algorithms`.
+
+Check that your connection can agree the hybrid key exchange. This needs a `curl` built with a TLS library that supports ML-KEM, such as OpenSSL 3.5 or later:
+
+```bash
+curl -s -o /dev/null -w '%{http_code}\n' --tlsv1.3 --curves X25519MLKEM768 https://api.changeguard.ai/health
+```
+
+`200` means the hybrid key exchange was agreed, because `--curves` offers nothing else.
+
+Check a download against its ML-DSA-65 statement, with OpenSSL 3.5 or later:
+
+```bash
+curl -fsSLO https://install.changeguard.ai/keys/release-signing-mldsa.pub
+curl -fsSLO https://install.changeguard.ai/statements/installer.statement
+curl -fsSLO https://install.changeguard.ai/statements/installer.mldsa
+openssl pkeyutl -verify -pubin -inkey release-signing-mldsa.pub -rawin \
+  -in installer.statement -sigfile installer.mldsa
+curl -fsSLO https://install.changeguard.ai/install.sh
+sha256sum install.sh      # must equal the digest in installer.statement
+```
+
+Every signed download is listed in [install.changeguard.ai/statements/index.json](https://install.changeguard.ai/statements/index.json). Anyone who could change that site could change the key it serves too, so compare the key with the fingerprint published here, on a different site. The SHA-256 of the key's DER encoding is `5dfacb2eaca956f05e40970fa5a1163c815bfbab124db199f37ca70482e1cad0`:
+
+```bash
+grep -v '^-----' release-signing-mldsa.pub | base64 -d | sha256sum
+```
+
+## What is not post-quantum
+
+- **Clients without ML-KEM.** They connect with a classical key exchange, as described above.
+- **TLS certificates.** The certificates that prove you reached ChangeGuard AI, and the ones its services present to each other, carry classical signatures. Public certificate authorities do not issue post-quantum certificates yet. The hybrid key exchange protects recorded traffic; a server's identity is still proven with a classical signature.
+- **Cloudflare can read requests.** TLS ends at Cloudflare, which passes requests on through the tunnel. A request is encrypted on every hop, but it is not encrypted from your browser all the way to the application. Sealed CLI requests are the exception.
+- **GitHub.** GitHub's API and its Actions identity service do not offer a hybrid key exchange, so ChangeGuard AI's calls to them use a classical one.
+- **Services ChangeGuard AI does not run.** The control plane of ChangeGuard AI's own Kubernetes cluster, the container registry and the cloud providers' management interfaces use the key exchange their vendors offer. For the cluster's control plane that was classical when measured in December 2026.
+- **Identity tokens from other issuers.** GitHub App and GitHub Actions tokens, and the workload identity tokens ChangeGuard AI's services present to AWS, are signed with RS256. Their issuers choose the algorithm.
+- **Passkeys.** Registration asks for an ML-DSA passkey first, but few authenticators offer one, so most passkeys are classical.
+- **Images from other projects.** The Cloudflare connector, nginx and the telemetry collector run pinned by digest and are not signed with ChangeGuard AI's keys. The cluster does not check signatures at admission; the release pipeline verifies them before a release rolls out.
+- **Older downloads.** Chart versions and image tags that are not in the statements index carry only their cosign (ECDSA) signatures.
+
+Symmetric encryption is not broken by the same attack. Content at rest is encrypted with AES-256.
+
+## What this is, and what it is not
+
+- ChangeGuard AI uses NIST-standardized algorithms through AWS KMS, Cloudflare, OpenSSL and the Go standard library.
+- This is not a FIPS 140 validation of ChangeGuard AI, and it is not a certification.
+- ChangeGuard AI makes no blanket claim about quantum computers. The lists above say what is covered and what is not, as of 21 December 2026.
+
+## Related
+
+- [Permit security](/security/permit-security)
+- [Security architecture](/security/architecture)
+- [Data handling](/security/data-handling)
+- [Known limitations and roadmap](/concepts/limitations-and-roadmap)
