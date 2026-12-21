@@ -49,16 +49,16 @@ PROPOSE → IDENTIFY → UNDERSTAND → JUDGE → AUTHORIZE → PERMIT → EXECU
 <Steps>
   <Step title="Propose">A fix is proposed — by ChangeGuard's analysis, an agent, or an operator. The proposer is recorded from the session; it is never client-supplied.</Step>
   <Step title="Judge">The proposed action is checked against a server-side allowlist of safe operational fields. An ambiguous or out-of-allowlist action can never be approved.</Step>
-  <Step title="Authorize">In **Advise**, a signed-in operator approves (API keys cannot). In **Auto**, an explicit, non-empty environment policy with an id and a version allows it. Either way the authorization binds the canonical **action hash**.</Step>
-  <Step title="Issue the Permit">ChangeGuard signs a compact token (ES256) with a key held in AWS KMS. The private key never leaves KMS. Executors fetch the public keys from `GET /api/permits/keys`.</Step>
+  <Step title="Authorize">In **Advise**, a signed-in operator approves and confirms the approval with a passkey (API keys cannot approve). In **Auto**, an explicit, non-empty environment policy with an id and a version allows it; putting that policy in place is confirmed with a passkey too. Either way the authorization binds the canonical **action hash**.</Step>
+  <Step title="Issue the Permit">A dedicated signer checks the authorization again, including its passkey signature, and signs a compact token twice with keys held in AWS KMS: ES256, and ML-DSA-65, a NIST post-quantum signature. The private keys never leave KMS. Executors fetch the public keys from `GET /api/permits/keys`. See [Permit security](/security/permit-security).</Step>
   <Step title="Execute">The Executor verifies the Permit offline, then **consumes** it online with ChangeGuard — exactly once, before any AWS or Kubernetes call. Only a successful consume lets it mint credentials, record the pre-state, and apply exactly the signed patch.</Step>
   <Step title="Observe, attribute, verify">The outcome is reported under the Permit id and the attempt id — never correlated by recency. **VERIFIED** requires a fresh observation of the environment at least 90 seconds after the action, showing the permitted state, healthy.</Step>
 </Steps>
 
 ## How approval and policy relate to it
 
-- **Advise is the default.** No approval → no authorization → no Permit. Only a signed-in operator, admin or owner can approve a cluster write; an API key is refused (`human_authorization_required`).
-- **Auto issues a Permit only under an explicit policy** — namespaces, fix types, a confidence floor, an hourly cap — with a policy id and version. An empty or default policy **fails closed**. Outside the policy, the change waits for a human, exactly as in Advise.
+- **Advise is the default.** No approval → no authorization → no Permit. Only a signed-in operator, admin or owner can approve a cluster write, and the approval must be confirmed with that person's passkey (`passkey_required` without one); an API key is refused (`human_authorization_required`).
+- **Auto issues a Permit only under an explicit policy** — namespaces, fix types, a confidence floor, an hourly cap — with a policy id and version. An empty or default policy **fails closed**. Putting an environment in Auto is confirmed with a passkey, which signs the exact policy. Outside the policy, the change waits for a human, exactly as in Advise.
 - **Authority is bound to the exact action.** The authorization records the canonical action hash. If the proposal changes materially afterwards — patch, target, environment or kind — authority is withdrawn (`proposal_changed`) and a new approval and a new Permit are required.
 - **A policy edit bumps the policy version** and revokes every Permit issued under the old one (`policy_changed`). A change already consumed under the old version is past the commit point and completes under the authority it had; a change not yet consumed returns to a human. It is never re-authorized silently.
 
