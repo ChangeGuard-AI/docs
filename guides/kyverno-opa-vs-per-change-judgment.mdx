@@ -1,0 +1,147 @@
+---
+title: "Kyverno or OPA vs per-change judgment: when you need both"
+sidebarTitle: "Policy vs judgment"
+description: "What Kyverno and OPA Gatekeeper do well, where admission policy stops, and how to add a check on each change against live cluster state without replacing them."
+keywords:
+  - "Kyverno vs OPA"
+  - "Kubernetes admission policy"
+  - "Kyverno live cluster state"
+  - "OPA Gatekeeper data.inventory"
+  - "kubernetes change approval"
+  - "AI agent kubernetes policy"
+---
+
+Kyverno and OPA Gatekeeper answer one question very well: is this object allowed in this cluster? Per-change judgment answers a different one: should this exact change go in right now? This guide shows where each one fits, what policy engines can and cannot see, and how to decide which rules belong in which layer. If you run Kyverno or Gatekeeper today, keep it.
+
+<Note>
+  Product behavior here comes from the Kyverno, Gatekeeper and Kubernetes documentation, checked on 15 December 2026. Key claims link to their source.
+</Note>
+
+## What admission policy does well
+
+Admission control runs inside the Kubernetes API request. Every write passes through it, whether it came from a person, a pipeline, a GitOps controller or an AI agent. That makes it the right home for rules that are true everywhere, every time:
+
+- no privileged containers;
+- images only from registries you trust;
+- memory limits on every container;
+- required labels and owners.
+
+Here is one of those rules as a Kyverno `ValidatingPolicy`:
+
+```yaml
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: require-memory-limits
+spec:
+  validationActions:
+    - Deny
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["apps"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["deployments"]
+  validations:
+    - message: "Every container needs a memory limit."
+      expression: >-
+        object.spec.template.spec.containers.all(c,
+          has(c.resources) && has(c.resources.limits) &&
+          'memory' in c.resources.limits)
+```
+
+It gives the same answer at 2 p.m. and 2 a.m. For this kind of rule, that is exactly what you want.
+
+<Tip>
+  Still on `ClusterPolicy`? [Kyverno 1.20 no longer runs the legacy policy types](https://nirmata.com/2026/11/12/whats-new-in-kyverno-1-20/). Follow the [CEL migration guide](https://kyverno.io/docs/guides/migration-to-cel/) before you upgrade, or rules you rely on will stop being enforced.
+</Tip>
+
+## Policy engines can read cluster state
+
+It is common to hear that policy engines only see the object in front of them. That is not quite right:
+
+- **Kyverno** policies can fetch other resources from the cluster with [`resource.Get()` and `resource.List()`](https://kyverno.io/docs/policy-types/cel-libraries/), and can call external HTTP services.
+- **OPA Gatekeeper** can [replicate chosen resources into `data.inventory`](https://open-policy-agent.github.io/gatekeeper/website/docs/sync) for constraints to read, and can query [external data providers](https://open-policy-agent.github.io/gatekeeper/website/docs/externaldata/), a beta feature.
+- **ValidatingAdmissionPolicy**, built into Kubernetes, sees the new object, the old object, the request, the namespace, a parameter resource and an authorizer check. It has no general lookup of other resources.
+
+Use these features for facts with a crisp yes or no, such as "this hostname is already taken by another Ingress." The limits show up when the question needs weighing.
+
+## Where admission policy stops
+
+**It answers late.** Admission runs when the write reaches the API server. In a GitOps flow, the pull request is already merged by then. You can run the same policies earlier, with the [Kyverno CLI](https://kyverno.io/docs/subprojects/kyverno-cli/) or Gatekeeper's [`gator`](https://open-policy-agent.github.io/gatekeeper/website/docs/next/gator/) in CI, and you should. That moves the rule earlier, but a CI run on manifests does not see the cluster unless you give it that state.
+
+**It answers fast, or not at all.** A lookup inside admission holds up an API request. Gatekeeper's documentation recommends that external data providers respond within one to two seconds. That is enough to check a value. It is not enough to gather a full picture of a service's health.
+
+**It allows or denies.** A policy can also warn or audit, but it has no natural way to say "not yet, and here is what I could not see." Someone has to decide in advance what a missing signal means.
+
+**An outage can mean yes.** Gatekeeper [defaults to `failurePolicy: Ignore`](https://open-policy-agent.github.io/gatekeeper/website/docs/failing-closed), so constraints are not enforced while its webhook is unreachable. ValidatingAdmissionPolicy [defaults to `Fail`](https://kubernetes.io/docs/reference/access-authn-authz/validating-admission-policy/). Both are reasonable choices. Know which one you have.
+
+**An accepted object is not a working change.** This is the one that surprises people. Say a namespace has a memory quota of 512Mi with 256Mi in use, and someone scales a Deployment so it needs another 768Mi. The manifest is valid and passes the policy above. Kubernetes accepts it too: per the [ResourceQuota documentation](https://kubernetes.io/docs/concepts/policy/resource-quotas/), creating the Deployment succeeds, but it may not be able to get all of its Pods. The quota did its job. The change still failed, after it was applied.
+
+You could write a policy for that one case. Then you would need one for the next case, and the one after.
+
+## What per-change judgment adds
+
+Judgment runs before the write, usually in the pull request or just before an agent calls a write tool. It takes one proposed change and one target environment, and asks whether they fit together now. A useful judgment:
+
+- reads the live state of the environment the change will enter;
+- returns go, wait or stop, with reasons a person can read;
+- lists the evidence it had **and the evidence it did not have**;
+- treats missing evidence as a reason to wait, never as safe.
+
+You can start by hand. Before a risky change, run:
+
+```bash
+# What will change, and does the API server accept it?
+kubectl diff -f change.yaml
+kubectl apply -f change.yaml --dry-run=server
+
+# Is there room for it?
+kubectl describe resourcequota -n payments
+
+# Is the target healthy and settled?
+kubectl rollout status deployment/payments-api -n payments --timeout=10s
+kubectl get events -n payments --field-selector type=Warning
+```
+
+If a command errors, times out, or comes back empty when you expected data, the answer is wait. (`kubectl diff` exits with code 1 when it finds differences. That is normal.)
+
+Judgment has limits too. It runs outside the API server, so it does not stop a write that goes around it. That is why it needs admission policy and RBAC underneath.
+
+## Which rule goes where
+
+| Question | Put it in |
+| --- | --- |
+| Is this ever acceptable, in any cluster? | Admission policy |
+| May this identity write here? | RBAC and IAM |
+| Does it clash with one specific known resource? | Admission policy with a lookup |
+| Will it fit in this environment as it is now? | Per-change judgment |
+| Is the target healthy enough to take a change? | Per-change judgment |
+| Do we have enough evidence to decide? | Per-change judgment |
+| Did it work? | Verification after the change |
+
+A quick test: if the right answer could differ between this morning and tonight for the same YAML, it is a judgment question. If it never differs, write a policy.
+
+## Why this matters more with AI agents
+
+A person who gets a policy denial usually stops and thinks. An agent in a loop can edit the manifest and try again until admission says yes. The result passes every policy, which is not the same as being a good idea.
+
+Give agents both layers. Admission policy sets the edges they can never cross. Judgment decides on each change inside those edges, and the agent proceeds only on a clear go. Any other answer, including an error or a timeout, goes to a person.
+
+## Where ChangeGuard AI fits
+
+ChangeGuard AI is the judgment layer. It is not a policy engine, and it sits beside Kyverno, OPA Gatekeeper and RBAC rather than replacing them. It judges a proposed change against the live Kubernetes environment it will enter and returns [SHIP, HOLD or BLOCK](/start-here/ship-hold-block) with the reasons and the evidence it had and did not have. The quota example above is modeled on a documented BLOCK: 256Mi used plus 768Mi proposed exceeds the hard limit of 512Mi.
+
+You can get verdicts [on GitHub pull requests or from any CI pipeline](/gate-your-pipeline), and [before an Amazon EKS MCP agent writes to a cluster](/integrations/eks-mcp). A verdict authorizes nothing by itself. In GitHub, a BLOCK fails the check by default, and your branch rules decide whether that stops the merge.
+
+Preflight and pull-request verdicts are on every plan. Judging against a connected environment's live state needs Professional or above. Without one, the verdict tells you that evidence was missing.
+
+<Columns cols={2}>
+  <Card title="Run a free Preflight" icon="play" href="/start-here/first-preflight">
+    A real verdict in about two minutes, with nothing to connect.
+  </Card>
+
+  <Card title="Watch the live demo" icon="circle-play" href="https://demo.changeguard.ai">
+    The full path, recorded against a real environment.
+  </Card>
+</Columns>
