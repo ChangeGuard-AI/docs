@@ -69,7 +69,7 @@ Generally available since 7 November 2026 ([release notes](/releases/ga-engineer
 | --- | --- | --- |
 | Realms — a tenant split into production and test with separate authority | **Roadmap** | Designed; not built, not shipping. |
 | SSO / SAML for app sign-in | **Roadmap** | Not available as of this release. |
-| Self-hosted inference for judgment and reasoning | **Roadmap** | Judgment and reasoning run on Amazon Bedrock in the control plane today. (An optional Edge-side NVIDIA NIM setting exists for on-cluster scan analysis only — see [AI analysis](/ai/overview).) |
+| Self-hosted inference for analysis and reasoning | **Roadmap** | Analysis and reasoning run on Amazon Bedrock in the control plane today. A SHIP, HOLD or BLOCK verdict makes no model call. (An optional Edge-side NVIDIA NIM setting exists for on-cluster scan analysis only — see [AI analysis](/ai/overview).) |
 | Outcome-informed prediction | **Future** | Verdicts and outcomes are recorded so prediction can be measured against reality; no model, threshold, policy or prompt is modified by an outcome today. ChangeGuard does not "learn from every change"; Engineering Experience is retrieval of your own records, not retraining. |
 | Model fallback for Ask ChangeGuard | **Roadmap** | Ask ChangeGuard still depends on the preferred model alone; the other AI capabilities fail over. |
 | Governed autonomous change beyond Kubernetes (Terraform, IAM, cloud resources, networking, databases) | **Vision** | The same judgment, Permit and verification wherever a production change originates. Not shipping. |
