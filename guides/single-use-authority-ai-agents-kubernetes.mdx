@@ -1,0 +1,168 @@
+---
+title: "Single-use authority for AI agents on Kubernetes, instead of standing credentials"
+sidebarTitle: "Single-use authority for agents"
+description: "Why short-lived tokens are not enough for AI agents that write to Kubernetes, what Kubernetes can and cannot revoke, and how to give an agent authority for one approved change at a time."
+keywords:
+  - "AI agent kubernetes credentials"
+  - "AI agent short-lived credentials"
+  - "revoke kubernetes service account token"
+  - "kubectl create token bound object"
+  - "just-in-time access kubernetes"
+  - "standing access AI agents"
+---
+
+Most teams that give an AI agent write access to Kubernetes give it a credential that can do the same thing many times. Even a token that expires in an hour can be used a hundred times in that hour. This guide shows how to shrink what an agent holds, step by step, from a borrowed kubeconfig down to authority for one approved change. It also covers what Kubernetes cannot do for you, so you know which pieces you have to build.
+
+<Note>
+  Kubernetes behavior here comes from the Kubernetes documentation, checked on 22 December 2026. Key claims link to their source.
+</Note>
+
+## Three questions about any credential
+
+Before changing anything, ask three questions about the credential your agent uses today:
+
+1. **How long does it last?** Minutes, hours, or until someone remembers to delete it.
+2. **How much can it do?** Every namespace, one namespace, or one workload.
+3. **How many times can it be used?** Once, or as often as the holder likes until it expires.
+
+A person with `cluster-admin` answers all three badly, and we accept it because people stop and think. An agent does not stop to think. It retries, loops and follows instructions it found in a log line. So each answer matters more. Most guidance only fixes the first question. This guide works through all three.
+
+## Step 1: one identity per agent, read-only by default
+
+An agent that uses someone's kubeconfig cannot be limited, traced or switched off without locking out that person. Give each agent its own ServiceAccount, and start it with read access to the namespaces it works in:
+
+```bash
+kubectl create serviceaccount triage-agent -n agents
+kubectl create rolebinding triage-agent-view \
+  --clusterrole=view \
+  --serviceaccount=agents:triage-agent \
+  -n payments
+```
+
+The built-in `view` role reads most objects and does not read Secrets. Diagnosis and drafting a fix rarely need more.
+
+## Step 2: a separate identity for writes, as narrow as RBAC allows
+
+Do not add write verbs to the read identity. Create a second ServiceAccount that does nothing but write, and limit it by namespace, verb and name:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: payments-api-patch
+  namespace: payments
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    resourceNames: ["payments-api"]
+    verbs: ["get", "patch"]
+```
+
+`resourceNames` limits the rule to named objects. It works for `get`, `patch`, `update` and `delete`. It cannot limit `create`, because the object's name is not known when the request is authorized. See [RBAC](https://kubernetes.io/docs/reference/access-authn-authz/rbac/#referring-to-resources).
+
+Reading and writing are now two identities. The agent's everyday identity can look but not touch.
+
+## Step 3: short-lived tokens, never Secret-based ones
+
+Kubernetes issues time-bound tokens through the TokenRequest API. You can request one directly:
+
+```bash
+kubectl create token payments-writer -n agents --duration 10m
+```
+
+The server may issue a shorter or longer lifetime than you ask for, so check the expiry on the token you get. Tokens issued this way last [one hour by default](https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/).
+
+Avoid tokens stored in Secrets. A token you put in a Secret yourself [never expires](https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/). Since Kubernetes 1.29, auto-generated legacy tokens are marked invalid after a year without use and deleted after another year. That is a cleanup, not a control.
+
+On Amazon EKS, the same idea applies to AWS credentials: an STS session expires on its own, and the shortest session AWS allows is 15 minutes.
+
+## What short-lived does not fix
+
+After step 3 the token is short. It is still neither narrow in time nor single use:
+
+- **It works for every action its role allows, as often as the holder likes, until it expires.** Ten minutes is plenty of time for an agent in a loop.
+- **You cannot revoke one token.** The Kubernetes documentation is direct about this: "There is no central record of tokens issued, so there is no way to revoke individual tokens." To revoke early, you delete the object the token is bound to, or delete and recreate the ServiceAccount, which invalidates every token it has.
+- **Nothing ties the token to the change someone approved.** If a person approved patch A and the agent sends patch B, the API server sees a valid token and a role that allows the write.
+
+Those three gaps are the difference between short-lived access and per-change authority.
+
+## Step 4: bind each token to a throwaway object
+
+Kubernetes can tie a token's validity to another object. If that object is deleted, or its UID changes, the token stops authenticating. A Secret works well as the anchor, because you can create and delete one per change:
+
+```bash
+# One grant object per approved change
+kubectl create secret generic grant-7f3a -n agents
+
+# A token that lives only as long as that object, and 10 minutes at most
+TOKEN=$(kubectl create token payments-writer -n agents \
+  --duration 10m \
+  --bound-object-kind Secret \
+  --bound-object-name grant-7f3a)
+
+# ... apply the one approved change with $TOKEN ...
+
+# Revoke: the token stops working once the grant is gone
+kubectl delete secret grant-7f3a -n agents
+```
+
+Per the [Kubernetes documentation](https://kubernetes.io/docs/reference/access-authn-authz/service-accounts-admin/#bound-service-account-tokens), a token whose bound object no longer exists is not authenticated. You now have a revocation switch for each change, and a way to make a token close to single use: delete the grant as soon as the one write is done.
+
+Two cautions. Whoever can create tokens for `payments-writer` holds the real authority, so that must not be the agent. And between the write and the delete, the token still works for anything its role allows.
+
+## Step 5: put a small broker between approval and the write
+
+The agent should never hold the write token. Put a small broker in between that:
+
+1. receives the exact change the agent proposes, as bytes;
+2. computes a hash of those bytes and asks a person to approve that hash, not a description of it;
+3. after approval, creates the grant object and the bound token, with the shortest lifetime the server will issue;
+4. applies exactly the approved bytes, refusing anything whose hash differs;
+5. deletes the grant immediately, whether the write succeeded or failed;
+6. writes one record: who proposed it, who approved it, the hash, the token's expiry, and what happened.
+
+If any step fails, including the approval timing out, nothing is written. A missing answer is a no.
+
+This is the step most teams skip, because steps 1 to 4 feel finished. Without it, approval is a conversation and the token is still a key the agent can reuse.
+
+## Standing access and per-change authority, side by side
+
+| Question | Standing access | Per-change authority |
+| --- | --- | --- |
+| Who holds the write credential? | The agent | A broker, never the agent |
+| How long does it last? | Hours, or until deleted | Minutes, at most |
+| How much can it do? | Everything its role allows | One action, one target, one environment |
+| How many times? | Unlimited until expiry | Once |
+| What was approved? | Access in general | One exact change, by hash |
+| How do you revoke it? | Delete the ServiceAccount, cut off everything | Withdraw one grant, nothing else changes |
+
+## Checklist
+
+- [ ] Each agent has its own ServiceAccount; nothing uses a person's kubeconfig.
+- [ ] The read identity and the write identity are separate.
+- [ ] The write Role names its namespace, verbs and, where possible, `resourceNames`.
+- [ ] No Secret-based tokens for agents.
+- [ ] Write tokens are bound to a per-change object and expire in minutes.
+- [ ] Approval is tied to a hash of the exact change.
+- [ ] The grant is deleted right after the write, success or failure.
+- [ ] Every change leaves one record you can show someone later.
+
+## Where ChangeGuard AI fits
+
+ChangeGuard AI covers steps 4 and 5, plus the judgment before them. It is not an agent and it does not replace RBAC: it is the layer that decides whether a proposed change should run, then lets only that change run.
+
+A verdict authorizes nothing by itself. When a person approves the change (Advise, the default), or a complete execution policy you wrote allows it (Auto, opt-in per environment, failing closed), ChangeGuard AI issues a [Permit](/govern/permit) bound to one action, one target, one environment and one approval or policy. It expires in 10 minutes by default and never more than 15. It is used once, enforced at an online consume step before any write, and it can be revoked up to that moment. Permits are signed in AWS KMS with post-quantum ML-DSA-65 alongside ES256. See [Permit security](/security/permit-security).
+
+The Executor applies only the signed patch, and the outcome counts as VERIFIED only from a fresh observation of the environment. The execution identity is separate from the read identity and carries no standing authority of its own.
+
+Preflight verdicts and verdicts on GitHub pull requests are free on every plan. Execution under a Permit is on Professional and above.
+
+<Columns cols={2}>
+  <Card title="Run a free Preflight" icon="play" href="/start-here/first-preflight">
+    A real verdict in about two minutes, with nothing to connect.
+  </Card>
+
+  <Card title="Watch the live demo" icon="circle-play" href="https://demo.changeguard.ai">
+    The full path, recorded against a real environment.
+  </Card>
+</Columns>
