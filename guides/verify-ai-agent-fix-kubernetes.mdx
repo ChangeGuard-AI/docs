@@ -1,0 +1,151 @@
+---
+title: "How to verify an AI agent's Kubernetes fix before calling it done"
+sidebarTitle: "Verify an agent's fix"
+description: "Why a successful kubectl apply is not a fixed incident, how to check a change against fresh evidence, and how to undo a failed fix once and hand it to a person instead of looping."
+keywords:
+  - "verify AI agent fix kubernetes"
+  - "AI agent kubernetes rollback"
+  - "kubectl apply succeeded but"
+  - "progressDeadlineSeconds"
+  - "kubectl rollout undo"
+  - "AI remediation verification"
+---
+
+An AI agent patches a Deployment. `kubectl apply` returns `deployment.apps/payments-api configured`. The agent reports "fixed" and closes the incident. Twenty minutes later the pods are crash-looping on the new config, and nobody is looking, because the ticket says resolved.
+
+This guide shows how to check that a change actually worked before anyone, person or agent, calls it done. It also covers what to do when it did not: undo it once, then hand it to a person instead of trying again.
+
+<Note>
+  Kubernetes behavior here comes from the Kubernetes documentation, checked on 24 December 2026. Key claims link to their source.
+</Note>
+
+## Why "applied" is not "fixed"
+
+An agent sees the result of the API call. It does not see the result of the change. Those are different things:
+
+- **The API server accepted the object.** That is all `configured` means. It says nothing about whether new pods will start.
+- **The rollout finished.** `kubectl rollout status` waits until new replicas are updated and available. A pod can be available and still return errors, if its readiness probe is shallow or missing.
+- **No errors were seen.** If the agent's metrics query timed out, or the alert has not had time to fire, "no errors" is just silence.
+
+A person usually checks a dashboard after a change without thinking about it. An agent does exactly what its loop tells it to. If the loop ends at "the apply succeeded", that is where the checking ends too.
+
+## Step 1: write down what "fixed" means before the change
+
+Decide what success looks like before anyone applies anything. Afterwards it is too easy to pick whatever signal looks green. Write it as checks a script can run:
+
+| Check | Example |
+| --- | --- |
+| The new values are live | The container image or env var you changed is the one running |
+| Every replica moved | All replicas are on the new ReplicaSet, none left on the old one |
+| Pods are healthy | All Ready, no restarts since the change, no `CrashLoopBackOff` |
+| The symptom is gone | The error rate or alert that started the incident is back to normal |
+
+Put these in the change request or the agent's plan. If an agent cannot say what success looks like, it is not ready to make the change.
+
+## Step 2: wait for evidence that is newer than the change
+
+The most common mistake is reading old data. A pod list fetched one second after the apply still shows the old pods. A dashboard with a five-minute window still shows the error spike, or still shows the calm before it.
+
+Two rules help:
+
+1. **Only trust observations taken after the change, with a gap.** Give the rollout time to start, probes time to run, and a crash-looping container time to restart at least once.
+2. **Set a deadline.** If the change has not proven itself by then, it failed. A change that is "probably fine" with no end date never gets looked at again.
+
+Kubernetes has one deadline built in. A Deployment's [`progressDeadlineSeconds`](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#progress-deadline-seconds) defaults to 600 seconds. When a rollout makes no progress for that long, the Deployment reports `Progressing=False` with reason `ProgressDeadlineExceeded`. Kubernetes does not roll back on its own when this happens. Your tooling has to act on it.
+
+## Step 3: check each condition with fresh reads
+
+Run these after the wait, not right after the apply:
+
+```bash
+# Did the rollout finish within its deadline?
+kubectl rollout status deployment/payments-api -n payments --timeout=5m
+
+# Is the value you changed the one running?
+kubectl get deployment payments-api -n payments \
+  -o jsonpath='{.spec.template.spec.containers[0].image}{"\n"}'
+kubectl get pods -n payments -l app=payments-api \
+  -o jsonpath='{range .items[*]}{.metadata.name}{"\t"}{.spec.containers[0].image}{"\t"}{.status.containerStatuses[0].restartCount}{"\n"}{end}'
+
+# Are all replicas updated and available?
+kubectl get deployment payments-api -n payments \
+  -o jsonpath='{.status.replicas} {.status.updatedReplicas} {.status.availableReplicas}{"\n"}'
+
+# Anything going wrong since the change?
+kubectl get events -n payments --field-selector type=Warning \
+  --sort-by=.lastTimestamp
+```
+
+The three numbers from the replica check should match. Restart counts should not have grown. Then check the symptom itself, in whatever system raised the incident.
+
+Treat every unclear answer as a failure. If a command errors, times out, or comes back empty when you expected data, the change is not verified. Missing evidence is not evidence of success.
+
+<Warning>
+  Make sure the evidence belongs to this change. If someone else deployed the same workload in the meantime, or a person fixed it by hand, a healthy reading proves nothing about the agent's change. Record which revision you applied (`kubectl rollout history`) and check that it is still the one running.
+</Warning>
+
+## Step 4: if it failed, undo it once
+
+When the checks fail, put things back the way they were. Do it once.
+
+The safest undo restores exactly what was there before. Capture the pre-change state before the first write:
+
+```bash
+kubectl get deployment payments-api -n payments -o yaml > pre-change.yaml
+```
+
+If you cannot save the pre-change state, do not make the change. A write you cannot undo deserves a person's attention first.
+
+For a Deployment, Kubernetes also keeps earlier revisions:
+
+```bash
+kubectl rollout undo deployment/payments-api -n payments
+```
+
+`rollout undo` returns the pod template to the previous revision. It does not undo changes outside the template, such as the replica count or a ConfigMap the pods read, so restoring from your saved state is often the better choice.
+
+Then verify the undo the same way you verified the change. A rollback is a change too. It can fail.
+
+## Step 5: escalate to a person, never loop
+
+This is where agents differ most from people. A person whose fix failed stops and thinks. An agent in a loop tries a variation, then another, each one a new change on a workload that is already unhealthy.
+
+Set a hard rule:
+
+- **One attempt and one undo per incident.** No retry of the fix, no second rollback, no "let me try a different value".
+- **Any undo ends with a person.** Even a clean rollback means the automated fix did not work and the original problem is still there. Hand the incident to a person, with what was tried and what the checks showed.
+- **A silent attempt counts as failed.** If the agent never reports back, assume the worst and tell someone.
+
+## Step 6: keep one record per change
+
+Write down, in one place: what was wrong, the exact change, who or what approved it, the success checks, the fresh readings and when they were taken, the result, and any undo. Months later this record answers "did that fix work?" without anyone digging through chat history.
+
+## Checklist
+
+- [ ] Success checks are written down before the change.
+- [ ] Pre-change state is saved before the first write.
+- [ ] Verification reads only evidence taken after the change, with a wait.
+- [ ] There is a deadline, and passing it means failed.
+- [ ] An error, timeout or empty result counts as not verified.
+- [ ] The evidence is tied to this change, not just the latest one.
+- [ ] A failed change gets exactly one undo, and the undo is verified too.
+- [ ] Any undo hands the incident to a person.
+- [ ] Each change leaves one record.
+
+## Where ChangeGuard AI fits
+
+ChangeGuard AI builds these rules into governed execution. After the Executor applies a change under its single-use [Permit](/govern/permit), the change reads "Action applied", not fixed. It counts as VERIFIED only from a fresh observation of the same environment, taken at least 90 seconds after the change, showing the patched values present, every replica updated and available, and the pods healthy. The outcome is matched to the change by its Permit, not by whatever happened most recently. See [Verification](/autonomy/verification).
+
+If the workload is still unhealthy after 20 minutes, the change is marked failed and exactly one [compensating action](/autonomy/compensating-actions) is proposed, under its own Permit. Pre-state is captured before the first write, and the Executor refuses to run if it cannot record it. There is no retry loop and no rollback of a rollback, and every rollback leaves the incident escalated to a person. Each step stays on one append-only change record.
+
+Execution and verification are on Professional and above. Preflight verdicts and verdicts on GitHub pull requests are free on every plan.
+
+<Columns cols={2}>
+  <Card title="Run a free Preflight" icon="play" href="/start-here/first-preflight">
+    A real verdict in about two minutes, with nothing to connect.
+  </Card>
+
+  <Card title="Watch the live demo" icon="circle-play" href="https://demo.changeguard.ai">
+    The full path, recorded against a real environment.
+  </Card>
+</Columns>

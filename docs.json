@@ -193,7 +193,8 @@
               "guides/stop-ai-agents-breaking-production-kubernetes",
               "guides/human-approval-amazon-eks-mcp-server",
               "guides/kyverno-opa-vs-per-change-judgment",
-              "guides/soc-2-cc8-1-evidence-ai-agents-kubernetes"
+              "guides/soc-2-cc8-1-evidence-ai-agents-kubernetes",
+              "guides/verify-ai-agent-fix-kubernetes"
             ]
           }
         ]
