@@ -5,7 +5,7 @@ description: "The invariants that hold even when a model is wrong, a policy chan
 icon: "lock"
 ---
 
-Governed execution is only trustworthy if its safety properties are _invariants_ — things that stay true when a model produces a bad patch, an operator changes the policy mid-flight, an attacker holds a stolen token, or the control plane crashes at the worst possible moment. These are the invariants ChangeGuard maintains. Each is exercised by an automated test that blocks the build, and the end-to-end path is exercised against production every day ([Testing and assurance](/security/testing-and-assurance)).
+Governed execution is only trustworthy if its safety properties are _invariants_ — things that stay true when a model produces a bad patch, an operator changes the policy mid-flight, an attacker holds a stolen token, or the control plane crashes at the worst possible moment. These are the invariants ChangeGuard AI maintains. Each is exercised by an automated test that blocks the build ([Testing and assurance](/security/testing-and-assurance)).
 
 ## Authority
 
@@ -57,4 +57,4 @@ The control plane is deliberately crash-tolerant: restarts injected at every lif
 
 ## Validated, not asserted
 
-Every guarantee above corresponds to a named test in the build — the Permit safety matrix, the authority and failure-mode suites, the Executor's own refusals — and the customer-visible behaviours (revoked and expired Permits, cross-tenant and cross-environment refusal, no VERIFIED without observation) are exercised through the real UI by a blocking customer-security gate. The whole path is then walked against production every day by the live acceptance journey. See [Testing and assurance](/security/testing-and-assurance).
+Every guarantee above corresponds to a named test in the build — the Permit safety matrix, the authority and failure-mode suites, the Executor's own refusals — and the customer-visible behaviours (revoked and expired Permits, cross-tenant and cross-environment refusal, no VERIFIED without observation) are exercised through the real UI by a blocking customer-security gate. See [Testing and assurance](/security/testing-and-assurance).
