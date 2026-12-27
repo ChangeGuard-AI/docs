@@ -3,6 +3,14 @@ title: "Changelog"
 description: "Release history and what shipped when"
 ---
 
+## Larger judgments, API key lifetimes and Edge chart 5.3.14, December 2026
+
+- **Larger judgments.** A request that sends a manifest to be judged, such as a call to `/api/cicd/preflight`, can be up to 1 MB unless it is sealed. See [Request size](/api-reference/overview#request-size).
+- **API key lifetimes.** A key can be given an end date when it is created, and can be rotated in **Settings → API Keys**. Retiring an environment revokes the keys bound to it.
+- **Edge chart 5.3.14 and later.** The collector reads no Secret unless you turn on the Secret inventory or Pluto's Helm release check, and reads pod logs only in the namespaces you list.
+
+---
+
 ## Platform security, December 2026
 
 What changed in how ChangeGuard AI runs and protects its own platform between 11 and 19 December 2026. Nothing changes in how you call the API.
@@ -13,7 +21,7 @@ What changed in how ChangeGuard AI runs and protects its own platform between 11
 - **Passkeys.** You can sign in with a passkey. Approving a cluster change and putting an environment in Auto are confirmed with a passkey, in **Settings → Passkeys**.
 - **Audit record.** Audit records are hash-chained, with checkpoints signed in AWS KMS and kept under S3 Object Lock.
 - **Downloads.** The installers, the CLI, the chart and its images carry an ML-DSA-65 signed statement, which the installers check. CLI 4.1.2 can seal its requests to the backend (`CHANGEGUARD_SEALED=1`).
-- **Limits to know.** A request body over 8 KB is refused outside agent ingest, and notifications go only to allowed destinations, which today means Slack.
+- **Limits to know.** Notifications go only to allowed destinations, which today means Slack.
 
 Details: [Post-quantum cryptography](/security/post-quantum-cryptography) · [Data handling](/security/data-handling) · [Security architecture](/security/architecture) · [Known limitations and roadmap](/concepts/limitations-and-roadmap).
 
@@ -63,7 +71,7 @@ The decision layer now has a control layer. Authority for any ChangeGuard-govern
 
 ### Assurance
 
-The Permit safety matrix, the authority and failure-mode suites and the per-environment identity suite run in every build; the customer-visible behaviours are exercised through the real UI by a blocking customer-security gate; and the whole path is walked against production daily by the live acceptance journey (latest complete run 18 / 18). See [Testing and assurance](/security/testing-and-assurance).
+The Permit safety matrix, the authority and failure-mode suites and the per-environment identity suite run in every build; the customer-visible behaviours are exercised through the real UI by a blocking customer-security gate. See [Testing and assurance](/security/testing-and-assurance).
 
 ---
 
