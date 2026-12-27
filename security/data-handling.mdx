@@ -41,7 +41,7 @@ Engineering Opinions, incident workspace conversations and decisions, Code Graph
 ChangeGuard AI follows a principle of data minimization — it collects only what's needed to calculate the CSC score and surface risks:
 
 - **Metadata only:** Resource names, status, counts, and configurations — not data contents
-- **Secret values are not sent:** The Edge collector's permissions let it read Kubernetes Secrets, and it loads them into memory when it takes a snapshot. It keeps only each Secret's name, namespace, type and number of keys. Secret values and ConfigMap data are not stored or sent to ChangeGuard AI. See [Permissions & RBAC](/get-started/permissions)
+- **Secret values are not sent:** With its Secret inventory turned on, the Edge collector reads Kubernetes Secrets and loads them into memory when it takes a snapshot. It keeps only each Secret's name, namespace, type and number of keys. Secret values and ConfigMap data are not stored or sent to ChangeGuard AI. See [Permissions & RBAC](/get-started/permissions)
 - **No application data:** Persistent volume contents and network payloads are never read, and source code is never sent to ChangeGuard AI. With the optional [Code Graph](/investigate/code-graph), an indexer you run in your own cluster reads the repositories you list and ships only the derived graph (symbol names, file paths, relations and the commit SHA); the source and the clone credential stay in your cluster
 - **Configurable logging:** Pod log collection is off by default and only enabled when you choose to turn it on
 
