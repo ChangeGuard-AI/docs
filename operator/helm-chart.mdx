@@ -54,8 +54,8 @@ Known on Arm64 AKS nodes (Ubuntu 24.04, kernel 6.8): the Falco scanner does not 
 ChangeGuard AI discovers GitOps state by reading it directly from the Kubernetes API inside the cluster — no ArgoCD or Flux API token is required. Turn discovery on with:
 
 ```bash
-  --set gitops.argoCD.enabled=true \
-  --set gitops.flux.enabled=true
+  --set agent.watchers.gitops.argoCD.enabled=true \
+  --set agent.watchers.gitops.flux.enabled=true
 ```
 
 See [ArgoCD Integration](/platform/argocd) and [Flux CD Integration](/platform/flux) for details.
