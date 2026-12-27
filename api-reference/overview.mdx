@@ -75,4 +75,4 @@ Requests are limited at several layers. A request over a limit is answered `429 
 
 ## Request Size
 
-A request body can be at most 8 KB and a query string at most 2 KB. Agent ingest is the exception: it accepts bodies up to 10 MB. A larger request is refused at the edge before it reaches the API, with `413` for a body and `403` for a query string, and that answer is not JSON. The limit includes the manifest you send to `/api/cicd/preflight`.
+A request body can be at most 8 KB and a query string at most 2 KB. Agent ingest accepts bodies up to 10 MB, and the routes that take a manifest to be judged, such as `/api/cicd/preflight`, up to 1 MB unless the request is sealed. A larger request is refused at the edge before it reaches the API, with `413` for a body and `403` for a query string, and that answer is not JSON.
