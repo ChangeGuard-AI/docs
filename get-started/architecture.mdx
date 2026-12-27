@@ -6,7 +6,7 @@ description: "Where each component runs, how they communicate, what data leaves 
 ChangeGuard AI acquires environment evidence two ways, and both feed the **same** control plane and the same decision plane:
 
 - **ChangeGuard Fleet (default).** The Fleet service connects centrally to your Kubernetes API over customer-authorized, read-only access — for EKS, with short-lived AWS and Kubernetes credentials minted per collection cycle. Nothing is installed in the cluster for standard Kubernetes API-state evidence. See [Connect your EKS fleet](/get-started/connect-your-fleet).
-- **ChangeGuard Edge (optional).** A small, read-only in-cluster footprint for evidence that requires local presence — runtime signals (Falco), node benchmarks (kube-bench) — or for environments Fleet cannot reach centrally.
+- **ChangeGuard Edge (optional).** A small in-cluster footprint for evidence that requires local presence — runtime signals (Falco), node benchmarks (kube-bench) — or for environments Fleet cannot reach centrally.
 
 The rest of this page describes the **Edge** in-cluster half and the control plane, and where your data lives. Fleet collects the same Kubernetes API state with a smaller grant (`get`/`list` only, no `watch`, no Secret access) and the same boundary guarantees — your source code, Secret values, and workload data stay in your cluster either way.
 
@@ -142,7 +142,7 @@ flowchart LR
 - The **Local Executor** is the same component running inside your cluster, for topologies or policies that require local presence, under a per-environment ServiceAccount with the same narrow grant.
 - Either Executor acts only on a Permit — signed in AWS KMS, bound to one action, one target, one environment, one approval or policy and a window of minutes, used once — and ChangeGuard verifies the outcome from fresh evidence afterwards. **VERIFIED** is never assumed.
 
-Nothing about Fleet or Edge grants write access, and the Executor's identity cannot read Secrets, exec into pods, delete or create resources, or change RBAC. See [Cloud Executor](/execute/cloud-executor), [Local Executor](/execute/local-executor) and [Execution authority and least privilege](/autonomy/rbac-boundaries).
+Nothing about Fleet or the Edge collector grants write access, and the Executor's identity cannot read Secrets, exec into pods, delete or create resources, or change RBAC. See [Cloud Executor](/execute/cloud-executor), [Local Executor](/execute/local-executor) and [Execution authority and least privilege](/autonomy/rbac-boundaries).
 
 ## Where data lives
 
@@ -165,7 +165,7 @@ Nothing about Fleet or Edge grants write access, and the Executor's identity can
   </Card>
 
   <Card title="Read-only" icon="eye">
-    `get` / `list` / `watch` only. Writes happen only through a separately enabled Executor identity, only with a Permit — see [The execution path](#the-execution-path).
+    `get` / `list` / `watch` only. Writes to your workloads happen only through a separately enabled Executor identity, only with a Permit — see [The execution path](#the-execution-path).
   </Card>
 </CardGroup>
 
