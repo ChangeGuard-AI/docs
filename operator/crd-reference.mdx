@@ -39,11 +39,12 @@ ChangeGuard AI discovers GitOps state by reading custom resources directly over 
 
 ```yaml
 spec:
-  gitops:
-    argoCD:
-      enabled: true   # discover ArgoCD Applications
-    flux:
-      enabled: true   # discover Kustomizations, HelmReleases, and Sources
+  watchers:
+    gitops:
+      argoCD:
+        enabled: true   # discover ArgoCD Applications
+      flux:
+        enabled: true   # discover Kustomizations, HelmReleases, and Sources
 ```
 
 Discovered ArgoCD applications and Flux resources are pushed to ChangeGuard AI and persisted, so fleet and GitOps views survive backend restarts and stay consistent across replicas. See [ArgoCD Integration](/platform/argocd) and [Flux CD Integration](/platform/flux).
