@@ -1,13 +1,13 @@
 ---
 title: "Core concepts"
 sidebarTitle: "Core concepts"
-description: "The vocabulary the product, the docs and the website all use: judgment, Permit, Executor, observation; Advise and Auto; Fleet, Edge and the Executor; engineering intelligence and investigation, with every capability labeled live, live-proven, supported, roadmap or vision."
+description: "The vocabulary the product and the docs use, from judgment and Permit to Fleet and Edge, with every capability labeled live, supported, roadmap or vision."
 ---
 
 This is the vocabulary the product, the docs, and the website all use. Each concept is labeled by its claim class so there is never ambiguity about what is available to you today.
 
 <Info>
-  **How we label claims.** **Live** = running in production, generally available (plan gating noted). **Live-proven** = running in production _and_ exercised end to end by production acceptance and continuous security testing. **Supported** = available, used where the topology calls for it. **Roadmap** = planned, not shipping. **Vision** = direction, not a feature. No capability is in Early Access today; when one is, it is labeled as such here. We never describe an emerging capability as if it ships today.
+  **How we label claims.** **Live** = running in production, generally available (plan gating noted). **Supported** = available, used where the topology calls for it. **Roadmap** = planned, not shipping. **Vision** = direction, not a feature. No capability is in Early Access today; when one is, it is labeled as such here. We never describe an emerging capability as if it ships today.
 </Info>
 
 ## The idea
@@ -24,14 +24,14 @@ PROPOSE → IDENTIFY → UNDERSTAND → JUDGE → AUTHORIZE → PERMIT → EXECU
 
 | Concept | What it is | Claim class |
 | --- | --- | --- |
-| **Judgment** — SHIP / HOLD / BLOCK | What ChangeGuard believes about this change against this environment right now, with the reasons and an explicit list of the evidence it had and did not have. Deterministic for the same inputs; the CSC score is its numeric form. Judgment authorizes nothing. | **Live-proven** |
-| **ChangeGuard Permit** | A short-lived, machine-verifiable authorization bound to this action, this target, this environment, this approval or policy, and this time window. Signed in AWS KMS, used once, revocable, expiring in minutes. [Details](/govern/permit) | **Live-proven** |
-| **Executor** | What acts. The **Cloud Executor** runs in ChangeGuard's estate with a per-environment role that has no AWS permissions — nothing to install. A **Local Executor** runs in your cluster where topology or policy requires it. Both apply only what a consumed Permit authorizes. | Cloud: **Live-proven** · Local: **Supported** |
-| **Observation** | What proves what happened: fresh evidence from the environment, attributed to the change by identity. **VERIFIED** requires an observation after the action showing the permitted state, healthy — never an assumption. | **Live-proven** |
+| **Judgment** — SHIP / HOLD / BLOCK | What ChangeGuard AI believes about this change against this environment right now, with the reasons and an explicit list of the evidence it had and did not have. Deterministic for the same inputs; the CSC score is its numeric form. Judgment authorizes nothing. | **Live** |
+| **ChangeGuard Permit** | A short-lived, machine-verifiable authorization bound to this action, this target, this environment, this approval or policy, and this time window. Signed in AWS KMS, used once, revocable, expiring in minutes. [Details](/govern/permit) | **Live**, paid plans |
+| **Executor** | What acts. The **Cloud Executor** runs in ChangeGuard AI's estate with a per-environment role that has no AWS permissions — nothing to install. A **Local Executor** runs in your cluster where topology or policy requires it. Both apply only what a consumed Permit authorizes. | Cloud: **Live**, Professional and Enterprise · Local: **Supported** |
+| **Observation** | What proves what happened: fresh evidence from the environment, attributed to the change by identity. **VERIFIED** requires an observation after the action showing the permitted state, healthy — never an assumption. | **Live** |
 
 ## Advise and Auto
 
-Authority is a per-environment decision with two modes. **Advise** (the default): ChangeGuard can diagnose, prepare and execute, but a human authorization must exist before anything executes. **Auto** (opt-in): it acts only inside an explicit policy — namespaces, fix types, a confidence floor, an hourly cap — and falls back to Advise outside it. _Autonomous-capable by design, human-controlled by default._ [Details](/autonomy/autonomy-model) — **Live-proven**.
+Authority is a per-environment decision with two modes. **Advise** (the default): ChangeGuard AI can diagnose, prepare and execute, but a human authorization must exist before anything executes. **Auto** (opt-in): it acts only inside an explicit policy — namespaces, fix types, a confidence floor, an hourly cap — and falls back to Advise outside it. _Autonomous-capable by design, human-controlled by default._ [Details](/autonomy/autonomy-model) — **Live**, paid plans.
 
 ## Fleet, Edge and the Executor
 
@@ -50,12 +50,12 @@ Authority is a per-environment decision with two modes. **Advise** (the default)
 | **CI/CD and agent judgment** | One call from any pipeline or coding agent; the shipped templates fail the job on BLOCK by default and can run purely advisory | **Live** |
 | **AWS Account Center** | Which AWS accounts ChangeGuard is connected to and whether each connection is healthy: verify, discover, repair, reauthorize | **Live** |
 | **Connected Environments** | Every environment, its evidence source, judgment readiness, execution readiness, latest Permit and mode; connect, authorize, verify, repair, retire | **Live** |
-| **Change record and history** | One permanent, shareable record per change: verdict, authority, Permit, attempt, outcome. Append-only. Repo-scoped retrieval of retained CI verdicts | **Live-proven** |
-| **Incidents and remediation** | Failing workloads attributed to the change that shipped them; a proposed fix with the exact patch; execution under a Permit; verification; one compensating action; escalation | **Live-proven** |
+| **Change record and history** | One permanent, shareable record per change: verdict, authority, Permit, attempt, outcome. Append-only. Repo-scoped retrieval of retained CI verdicts | **Live** |
+| **Incidents and remediation** | Failing workloads attributed to the change that shipped them; a proposed fix with the exact patch; execution under a Permit; verification; one compensating action; escalation | **Live** (execution: paid plans) |
 | **Measured outcomes** | Predicted versus observed CPU, memory and replicas, joined by change identity | **Live** |
 | **Posture evidence** (with Edge) | CIS benchmarks, image CVEs, deprecated APIs, SBOM, runtime signals, RBAC and attack-path analysis, compliance evidence export — evidence support, not a certification | **Supported**, plan-gated |
-| **Engineering Advisor, Opinion, Reasoning, Experience** | The read a senior engineer would add to a verdict; an owned position on an incident; honest ✓/⚠ confidence factors; recall of your own similar past incidents when material. [Engineering intelligence](/intelligence/overview) | **Live-proven**, Professional and Enterprise |
-| **Incident workspace** | A shared incident conversation organized around one current understanding, with an accountable owner, a decision log, an inbox and the AI participant. [Details](/investigate/incident-workspace) | **Live-proven** (AI participant: Professional and Enterprise) |
+| **Engineering Advisor, Opinion, Reasoning, Experience** | The read a senior engineer would add to a verdict; an owned position on an incident; honest ✓/⚠ confidence factors; recall of your own similar past incidents when material. [Engineering intelligence](/intelligence/overview) | **Live**, Professional and Enterprise |
+| **Incident workspace** | A shared incident conversation organized around one current understanding, with an accountable owner, a decision log, an inbox and the AI participant. [Details](/investigate/incident-workspace) | **Live** (AI participant: Professional and Enterprise) |
 | **Code Graph** | A graph of your repositories' symbols and relations, built in your cluster, queried from a change record, by root-cause analysis and by MCP clients. Only the graph leaves your cluster. [Details](/investigate/code-graph) | **Live**, opt in per install |
 | **Realms** | A tenant split into production and test with separate authority | **Roadmap** |
 | **SSO/SAML; self-hosted inference for analysis and reasoning** | Planned. (An optional Edge-side NVIDIA NIM setting exists for on-cluster scan analysis only — see [AI analysis](/ai/overview).) | **Roadmap** |
@@ -70,4 +70,4 @@ Authority is a per-environment decision with two modes. **Advise** (the default)
 
 ## A note on honesty
 
-If a capability isn't labeled **Live**, **Live-proven** or **Supported** above, treat it as not-yet-generally-available and check with your ChangeGuard AI contact before depending on it. The [website](https://changeguard.ai) uses these exact same labels — so what you evaluate is what you can turn on.
+If a capability isn't labeled **Live** or **Supported** above, treat it as not-yet-generally-available and check with your ChangeGuard AI contact before depending on it.
