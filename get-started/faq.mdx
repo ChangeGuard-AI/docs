@@ -21,7 +21,7 @@ Short answers to the questions customers actually hit, each linking to the full 
   </Accordion>
 
   <Accordion title="Does enabling execution give ChangeGuard AI write access to my cluster?">
-    Only through a separate, per-environment identity that you create and can revoke. For the Cloud Executor on Amazon EKS it is a role in your account with no AWS permissions, mapped to a Kubernetes group; for a Local Executor it is its own ServiceAccount. Either holds `get`, `list` and `patch` on workloads in exactly the namespaces you chose, and even that identity does nothing without a short-lived, single-use [Permit](/govern/permit) for one approved change. Enabling execution approves nothing. See [Enable execution](/start-here/enable-remediation).
+    It writes to your workloads only through a separate, per-environment identity that you create and can revoke. For the Cloud Executor on Amazon EKS it is a role in your account with no AWS permissions, mapped to a Kubernetes group; for a Local Executor it is its own ServiceAccount. Either holds `get`, `list` and `patch` on workloads in exactly the namespaces you chose, and even that identity does nothing without a short-lived, single-use [Permit](/govern/permit) for one approved change. Enabling execution approves nothing. See [Enable execution](/start-here/enable-remediation).
   </Accordion>
 
   <Accordion title="Do I need to install Edge for ChangeGuard AI to apply fixes?">
@@ -53,7 +53,7 @@ Short answers to the questions customers actually hit, each linking to the full 
   </Accordion>
 
   <Accordion title="Does anything run privileged?">
-    One component: the **Falco DaemonSet** (runtime syscall detection), on by default with security scanning. Everything else runs unprivileged and read-only. What it mounts, why, and how to disable it: [Permissions & RBAC](/get-started/permissions#security-scanners-optional-on-by-default).
+    One component: the **Falco DaemonSet** (runtime syscall detection), on by default with security scanning. Everything else runs unprivileged. What it mounts, why, and how to disable it: [Permissions & RBAC](/get-started/permissions#security-scanners-optional-on-by-default).
   </Accordion>
 
   <Accordion title="How do I uninstall completely?">
@@ -81,7 +81,7 @@ Short answers to the questions customers actually hit, each linking to the full 
   </Accordion>
 
   <Accordion title="How do I rotate an API key safely?">
-    Create the new key in-app, update the `changeguard-credentials` Secret, restart the collector, then revoke the old key — steps on [Operations](/operations/overview#api-key-handling). There's no self-serve rotation API yet; after a suspected exposure, also confirm invalidation with [support](mailto:support@changeguard.ai).
+    Create the new key in-app, update the `changeguard-credentials` Secret, restart the collector, then revoke the old key — steps on [Operations](/operations/overview#api-key-handling).
   </Accordion>
 
   <Accordion title="Is ChangeGuard AI going to block my deploys?">
