@@ -46,7 +46,7 @@ Read this once before installing. If you can check every box in **You are ready 
 
 ## Permissions to install
 
-You need rights to create namespaces, a CRD, ClusterRoles/Bindings, and Deployments. **`cluster-admin` is not required**, and ChangeGuard AI requests **no wildcard** RBAC. See [Permissions](/get-started/permissions) for the exact grants (including that the operator and collector read Secrets and RBAC objects cluster-wide, read-only).
+You need rights to create namespaces, a CRD, ClusterRoles/Bindings, and Deployments. **`cluster-admin` is not required**, and ChangeGuard AI requests **no wildcard** RBAC. See [Permissions](/get-started/permissions) for the exact grants (including that the operator and collector read RBAC objects cluster-wide, read-only).
 
 ## Credentials & secrets
 
@@ -78,7 +78,7 @@ The cluster pulls images from these registries — allow them in egress policy, 
 | Registry | Images |
 | --- | --- |
 | `public.ecr.aws` | operator, collector, SBOM/CVE scanner (Grype, Syft) |
-| `docker.io` | `aquasec/kube-bench`, `falcosecurity/falco-no-driver`, `falcosecurity/falcosidekick` |
+| `docker.io` | `aquasec/kube-bench`, `falcosecurity/falco`, `falcosecurity/falcosidekick` |
 | `us-docker.pkg.dev` | `fairwinds-ops/oss/pluto` |
 
 Air-gapped or mirrored-registry installs can repoint **every** image at one registry with `--set global.imageRegistry=<your-registry>`.
@@ -101,7 +101,6 @@ Upgrades are standard Helm upgrades, and most improvements ship control-plane-si
 
 - **No HTTP(S) proxy support** — the cluster needs direct outbound HTTPS to `api.changeguard.ai:443`.
 - **`kubectl get changeguardagent` shows blank `CSC`/`PUSHES` columns** — the dashboard is the source of truth for score and push activity.
-- **Key rotation** has no self-serve rotation API today; for high-assurance invalidation after a suspected exposure, rotate and confirm with [support](mailto:support@changeguard.ai).
 - **Data removal** is per-cluster in-app; full-tenant erasure goes through [support](mailto:support@changeguard.ai).
 
 The consolidated, always-current list, including the availability of each capability by plan, is [Known Limitations & Roadmap](/concepts/limitations-and-roadmap).
