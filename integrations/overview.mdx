@@ -19,7 +19,7 @@ The AWS connection is how ChangeGuard AI reaches EKS environments: one discovery
 | **Writes** | Nothing, by default. With execution enabled for an environment, exactly one permitted patch per [Permit](/govern/permit), to workloads in the namespaces you chose, through a per-environment role with **no AWS permissions**. |
 | **Permissions** | Roles you create from generated trust material, assumed with a ChangeGuard-issued external ID and short-lived sessions. No long-lived keys. |
 | **Effort** | Low. Guided in **Environments → AWS Account Center** and **Add environment → AWS / EKS**; verify, repair and reauthorize from the same place. |
-| **Support level** | **Live** (AWS Account Center, Connected Environments) · **Live-proven** (Cloud Executor). |
+| **Support level** | **Live** (AWS Account Center, Connected Environments; the Cloud Executor on Professional and Enterprise). |
 
 Details: [AWS Account Center](/connect/aws-account-center) · [Connected Environments](/connect/connected-environments) · [Cloud Executor](/execute/cloud-executor).
 
