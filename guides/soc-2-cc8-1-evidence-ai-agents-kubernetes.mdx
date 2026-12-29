@@ -139,7 +139,7 @@ ChangeGuard AI helps you evidence change-management controls for the changes tha
 
 Every judged change gets a [permanent record](/start-here/the-change-record): what was proposed, the SHIP, HOLD or BLOCK verdict with its reasons, the evidence available at the time, and the reported outcome. Verdicts are append-only. A missing outcome reads as "not reported", never as fine.
 
-When ChangeGuard AI carries out a fix, the record also names [the person who approved it, or the policy ID and version](/autonomy/audit-trail), and the single-use [Permit](/govern/permit) it ran under. API keys cannot approve. With the Cloud Executor, the Permit ID is also the AWS session name in your own CloudTrail, which joins the two records. You can [export the audit trail](/security/compliance) as CSV or JSON.
+When ChangeGuard AI carries out a fix, the record also names [the person who approved it, or the policy ID and version](/autonomy/audit-trail), and the single-use [Permit](/govern/permit) it ran under. API keys cannot approve. With the Cloud Executor, the Permit ID is also the AWS session name in your own CloudTrail, which joins the two records. Approvals and Permits are on each incident's timeline, as JSON from `GET /api/timeline?incident_id=<id>`, and the [audit log](/security/compliance) exports as CSV or JSON.
 
 Preflight and pull-request verdicts are on every plan. Execution needs a paid plan. Writes that go around ChangeGuard AI are not on its record, so keep the monthly reconciliation.
 

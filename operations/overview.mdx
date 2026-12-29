@@ -11,14 +11,15 @@ A single glance tells you ChangeGuard AI is doing its job.
 
 ```bash
 # Both components Ready?
-kubectl get pods -n changeguard-system -n changeguard-agent
+kubectl get pods -n changeguard-system
+kubectl get pods -n changeguard-agent
 
 # Collector still pushing successfully?
 kubectl logs -n changeguard-agent deploy/changeguard-collector --tail=30
 ```
 
 <Check>
-  Operator and collector are `Running` / `1/1`, and recent collector logs show successful pushes with no repeated `401` or egress errors.
+  Operator and collector are `Running` / `1/1`, and recent collector logs show successful pushes (`[push] OK`) with no repeated `AUTH FAILED` or egress errors.
 </Check>
 
 In the product, the dashboard's connection indicators ("Agent connected", "Workloads detected", "Security scanning") are the fastest confirmation that data is flowing.
@@ -40,9 +41,11 @@ ChangeGuard AI upgrades are standard Helm upgrades. Analysis and scoring logic l
 ```bash
 helm repo update
 helm upgrade changeguard changeguard/changeguard-operator \
-  -n changeguard-system --reuse-values
+  -n changeguard-system --reset-then-reuse-values
 kubectl rollout status deploy/changeguard-operator -n changeguard-system
 ```
+
+`--reset-then-reuse-values` (Helm 3.14 or later) keeps the values you set and takes everything else, the collector's version included, from the new chart.
 
 <Warning>
   **Check for version skew.** Keep the operator and collector on the same chart family. If you installed long ago from a pinned manifest or an old `install.sh`, confirm you're on the current chart before assuming a feature is present. When in doubt, re-run the current install command over the existing release — Helm reconciles it in place.
@@ -66,6 +69,8 @@ To move to a new key:
       --dry-run=client -o yaml | kubectl apply -f -
     kubectl rollout restart deploy/changeguard-collector -n changeguard-agent
     ```
+
+    If you installed with the one-line installer or with `agent.apiKey`, run the install command again with the new key instead.
   </Step>
   <Step title="Confirm the collector reconnects">
     Watch the logs for a clean push with the new key, then retire the old key in-app.
@@ -74,7 +79,7 @@ To move to a new key:
 
 ## Notifications
 
-ChangeGuard AI can notify your team when it detects a change or an incident. Configure destinations in-app. Wire notifications to the channels your on-call already watches so signal lands where people look. See [Integrations](/integrations/overview) for the supported destinations and what each one carries.
+ChangeGuard AI can notify your team when a score drops, a deployment has no available replicas or a collector stops reporting. Configure destinations in-app. Wire notifications to the channels your on-call already watches so signal lands where people look. See [Integrations](/integrations/overview) for the supported destinations and what each one carries.
 
 ## Scaling & footprint
 
@@ -82,7 +87,7 @@ The collector is intentionally small (a single lightweight pod, a ~13MB image) a
 
 ```bash
 helm upgrade changeguard changeguard/changeguard-operator \
-  -n changeguard-system --reuse-values \
+  -n changeguard-system --reset-then-reuse-values \
   --set agent.collector.resources.limits.memory=1Gi
 ```
 
@@ -92,14 +97,14 @@ helm upgrade changeguard changeguard/changeguard-operator \
 
 ## Security scanners
 
-The optional scanners (CIS via KubeBench, CVE via Grype, deprecated-APIs via Pluto, SBOM via Syft, runtime via Falco) run as jobs in `changeguard-agent`. Runtime findings are on every plan; the other scanners are **plan-gated** — availability depends on your plan. Their findings are sent to the control plane; the scanned images and manifests are not.
+The optional scanners (CIS via KubeBench, CVE via Grype, deprecated-APIs via Pluto, SBOM via Syft, runtime via Falco) run in `changeguard-agent`: Falco as a DaemonSet, the others as scheduled jobs. Runtime findings are on every plan; the other scanners are **plan-gated** — availability depends on your plan. Their findings are sent to the control plane; the scanned images and manifests are not.
 
 ## Troubleshooting quick reference
 
 | Symptom | Check | Fix |
 | --- | --- | --- |
 | Collector `CrashLoopBackOff` | `kubectl describe pod` / `logs` in `changeguard-agent` | Confirm the Secret exists and the key is valid. |
-| Repeated `401` in logs | API key invalid or revoked | Rotate the key (above). |
+| Repeated `AUTH FAILED` in logs | API key invalid or revoked | Rotate the key (above). |
 | Push timeouts | Egress to `api.changeguard.ai:443` | Confirm direct HTTPS egress and DNS. **No proxy support.** |
 | Environment reads **Evidence stale** or **Edge disconnected** in Connected environments | Collector `Ready`? Logs pushing? | Restart the collector; give it a few minutes. |
 | Operator won't reconcile | CRD present? RBAC applied? | Re-run the Helm upgrade to reconcile. |

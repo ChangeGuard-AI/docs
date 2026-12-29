@@ -90,19 +90,20 @@ This step has two weak points. People approve quickly when asked often, and a cl
 
 A pre-tool hook runs before the client calls a tool and can deny the call. An instruction in a prompt is advice. A hook is enforced. Match the four write tools and apply one rule: allow only if a person approved exactly this content for exactly this cluster in the last few minutes. Deny on anything else, including errors.
 
-A minimal version in bash, where a separate approve step writes a receipt named by the hash of cluster and content:
+A minimal version in bash, where a separate approve step writes a receipt named by the hash of the call's cluster, namespace, operation, kind, name and content:
 
 ```bash
 #!/usr/bin/env bash
 # Allow a write only if a fresh, unused approval exists for this exact change.
 set -euo pipefail
+trap '[ $? -eq 0 ] || exit 2' EXIT   # any error is a deny
 call="$(cat)"   # tool call input from the client; adjust the paths below to its format
 cluster="$(jq -r '.cluster_name // empty' <<<"$call")"
 content="$(jq -r '.yaml_content // .body // empty' <<<"$call")"
 if [ -z "$cluster" ] || [ -z "$content" ]; then
   echo "deny: nothing to check (deletes and account-level tools need a person)" >&2; exit 2
 fi
-key="$(printf '%s\n%s' "$cluster" "$content" | sha256sum | cut -d' ' -f1)"
+key="$(jq -cS '[.cluster_name,.namespace,.operation,.kind,.name,.yaml_content,.body]' <<<"$call" | sha256sum | cut -d' ' -f1)"
 receipt="$HOME/.agent-approvals/$key"
 [ -f "$receipt" ] || { echo "deny: no approval for this exact change" >&2; exit 2; }
 age=$(( $(date +%s) - $(stat -c %Y "$receipt") ))
@@ -151,7 +152,7 @@ After a write, check fresh state once it settles: rollout complete, pods ready, 
 
 ## Where ChangeGuard AI fits
 
-ChangeGuard AI provides steps 4 to 6 for Amazon EKS MCP agents. Its [companion workflow](/integrations/eks-mcp) has the agent ask ChangeGuard AI before `apply_yaml` or `manage_k8s_resource`. ChangeGuard AI judges the exact content against live evidence from the environment and returns SHIP, HOLD or BLOCK with the reasons and the evidence it had and did not have. A hook denies the write unless a fresh SHIP exists for exactly that content and environment, denies deletes, and fails closed. The outcome is reported back and kept on the change record. It does not execute the change and gains no credentials.
+ChangeGuard AI provides steps 4 to 6 for `apply_yaml` and `manage_k8s_resource`. Its [companion workflow](/integrations/eks-mcp) has the agent ask ChangeGuard AI before `apply_yaml` or `manage_k8s_resource`. ChangeGuard AI judges the exact content against live evidence from the environment and returns SHIP, HOLD or BLOCK with the reasons and the evidence it had and did not have. A hook denies the write unless a fresh SHIP exists for exactly that content and environment, denies deletes, and fails closed. The outcome is reported back and kept on the change record. It does not execute the change and gains no credentials.
 
 <Columns cols={2}>
   <Card title="Run a free Preflight" icon="play" href="/start-here/first-preflight">
