@@ -6,7 +6,7 @@ icon: "server"
 ---
 
 <Note>
-  **Status: Supported.** Use the Local Executor where your topology or policy requires local presence. For reachable EKS environments the [Cloud Executor](/execute/cloud-executor) is preferred — nothing to install, and nothing in your cluster holds a credential. The Local Executor is never required for autonomy, and installing ChangeGuard Edge (the optional evidence collector) is not a prerequisite for either.
+  **Status: Supported** (every paid plan). Use the Local Executor where your topology or policy requires local presence. For reachable EKS environments the [Cloud Executor](/execute/cloud-executor) is preferred — nothing to install, and nothing in your cluster holds a credential. The Local Executor is never required for autonomy, and installing Edge (the optional evidence collector) is not a prerequisite for either.
 </Note>
 
 The Local Executor runs the same `executor` package as the Cloud Executor, inside your cluster, under a service account you scope. It speaks the same protocol (`permit-v1`), verifies the same signed [Permits](/govern/permit), consumes each one exactly once with ChangeGuard before writing, records the pre-state, applies exactly the signed patch with the field manager `changeguard-executor`, and reports under the Permit and attempt id.
@@ -18,7 +18,7 @@ Open the environment in **Connected environments → Execution** and choose **In
 - a dedicated namespace, ServiceAccount, Secret and Deployment, all named `changeguard-local-executor-<environment-instance>`;
 - a ClusterRole of the same name that only defines `get`, `list` and `patch` on Deployments, StatefulSets and DaemonSets;
 - a RoleBinding of the same name in each namespace you chose — and nowhere else;
-- a new agent credential for the Executor, embedded in the manifest and shown once.
+- a new agent credential for the Executor, embedded in the manifest and shown once. It acts for this environment only.
 
 Apply it with your own credentials:
 
@@ -34,13 +34,26 @@ Every object the install creates carries the environment's instance label and an
 
 | May | May never |
 | --- | --- |
-| `get`, `list`, `patch` Deployments, StatefulSets and DaemonSets in the namespaces you granted | delete, create, exec into pods, read or list Secrets, write RBAC, impersonate, patch nodes, use wildcards or cluster-admin |
-| apply exactly the patch signed into a consumed Permit | apply anything else, retry a failed patch, or act without a consumed Permit |
+| `get`, `list`, `patch` Deployments, StatefulSets and DaemonSets in the namespaces you granted | delete or create workloads, exec into pods, read or list Secrets, write RBAC, impersonate, patch nodes, use wildcards or cluster-admin |
+| apply exactly the change signed into a consumed Permit | apply anything else, retry a failed patch, or act without a consumed Permit |
+| with the [lifecycle rights](#lifecycle-rights-for-ai-agents), scale the Deployments and StatefulSets of those namespaces, and add or remove ChangeGuard AI's own isolation policy | write any other network policy |
 | report the result under the Permit and attempt id | mark anything VERIFIED — verification comes from independent observation |
 
 An Executor installed before per-environment names, or one that does not speak `permit-v1`, is served nothing and the environment reads **Local Executor · upgrade required**. Reinstall it from the Execution section; the old objects can then be removed by deleting exactly its own Deployment, ServiceAccount, credential Secret and bindings, and revoking its API key. Never delete a namespace the evidence collector shares.
 
 Every Permit is signed twice, with ES256 and ML-DSA-65, and an Executor must verify both and refuse a Permit that lacks the second signature. An install generated today does. A Local Executor installed before that requirement is sent no Permit: **Verify execution access** fails on the Permit verification check and tells you to reinstall the Local Executor from the Execution section. See [Post-quantum cryptography](/security/post-quantum-cryptography).
+
+## Lifecycle rights for AI agents
+
+To let the Local Executor carry out [orders to AI agents](/agents/stop-pause-resume), tick **Let it carry out lifecycle orders for AI agents** when you install it. The box is never ticked for you. If the environment already has a Local Executor, choose **Reinstall or change namespaces** and tick it there, then apply the new file and run **Verify execution access**. Tick it again each time you reinstall. If the environment uses the Cloud Executor, choose **Disable execution** first, then **Install Local Executor**, which then also applies approved fixes there.
+
+The file then also creates these objects, all named `changeguard-local-executor-<environment-instance>-lifecycle`:
+
+- a ClusterRole that only defines `get` and `patch` on the scale of Deployments and StatefulSets, and `get`, `create` and `delete` on network policies;
+- a RoleBinding to it in each namespace you chose, and nowhere else;
+- an admission policy that holds the Executor to those namespaces and to ChangeGuard AI's own isolation policies. It needs Kubernetes 1.30 or later.
+
+The Executor uses these rights only with a consumed [Permit](/govern/permit) for one step of an order.
 
 ## Stopping it
 

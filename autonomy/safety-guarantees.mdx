@@ -13,7 +13,7 @@ Governed execution is only trustworthy if its safety properties are _invariants_
 - **Authority binds the exact action.** The authorization records the canonical action hash. A modified action needs a new approval and a new Permit; a Permit for A can never execute B — the Executor applies only the signed bytes.
 - **Auto fails closed.** An empty or default policy authorizes nothing. In-policy authorizations record the policy id, version, scope and rule. Outside the policy, the change returns to a human.
 - **A policy change revokes and versions.** Permits issued under the old version are revoked; nothing is re-authorized silently under the new one.
-- **No standing authority.** Enabling execution approves nothing; reading never implies writing; the execution role carries no AWS permissions and the Kubernetes identity holds only `get`/`list`/`patch` in your namespaces.
+- **No standing authority.** Enabling execution approves nothing; reading never implies writing; the execution role carries no AWS permissions and the Kubernetes identity holds only `get`/`list`/`patch` on workloads, and a Local Executor's optional [lifecycle rights](/execute/local-executor#lifecycle-rights-for-ai-agents), in your namespaces.
 
 ## The Permit
 
@@ -28,7 +28,8 @@ Governed execution is only trustworthy if its safety properties are _invariants_
 ## What may be changed at all
 
 - **Server-side field allowlist.** Every manifest patch — model-generated or not — is validated against an allowlist of safe operational fields (resources, replicas, environment variables, probes, and similar). Patches that touch identity or metadata are rejected. The Executor re-checks the same allowlist and refuses exec probes.
-- **Manifest patches only.** Code-level fixes are never executed automatically, in any mode, under any policy.
+- **Fixes are manifest patches only.** Code-level fixes are never executed automatically, in any mode, under any policy.
+- **An order to an AI agent changes three things only:** the replica count of its workload, the time of its last restart, and ChangeGuard AI's own isolation policy. See [Stop, pause and resume an agent](/agents/stop-pause-resume).
 - **One remediation per workload at a time.** While any remediation or rollback is in flight for a workload, further apply requests are refused.
 
 ## What happens when a fix is wrong

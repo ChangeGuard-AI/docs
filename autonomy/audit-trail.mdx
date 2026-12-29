@@ -24,7 +24,7 @@ The same data is available as ordered JSON from `GET /api/timeline?incident_id=.
 ## Properties of the record
 
 - **Append-only.** Events are only ever added, each stamped with actor, timestamp, and detail. Nothing in the product edits or deletes an audit event - state transitions add entries rather than rewriting history.
-- **Attribution is total.** Every execution traces to a named human approval or to `agent-policy`, and a policy approval implies the policy's terms at that moment (namespace, confidence, cap) were satisfied - there is no anonymous path to a cluster write. Every write also traces to one consumed Permit and one attempt id; with the Cloud Executor the Permit id is the AWS session name in your own CloudTrail.
+- **Attribution is total.** Every execution traces to a named human approval, to a named person's [order to an AI agent](/agents/stop-pause-resume) or to `agent-policy`, and a policy approval implies the policy's terms at that moment (namespace, confidence, cap) were satisfied - there is no anonymous path to a cluster write. Every write also traces to one consumed Permit and one attempt id; with the Cloud Executor the Permit id is the AWS session name in your own CloudTrail.
 - **Failure is as visible as success.** `verify_failed`, `rollback_failed`, `rollback_policy_denied`, and drift refusals are first-class events. The timeline of an escalated incident shows precisely where automation stopped and why it handed control to you.
 - **Crash-consistent.** Controller crash injection during validation confirmed every lifecycle event lands exactly once - no lost events, no duplicates - so the trail remains trustworthy evidence even across control-plane restarts.
 

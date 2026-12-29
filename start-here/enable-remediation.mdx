@@ -37,13 +37,13 @@ ChangeGuard AI still detects incidents (**Changes → Incidents**: every failing
   />
 </Frame>
 
-Prefer an Executor inside your cluster? **Install Local Executor** generates a complete, environment-specific manifest instead; apply it and verify the same way. See [Local Executor](/execute/local-executor). Installing ChangeGuard Edge is not required for either.
+Prefer an Executor inside your cluster? **Install Local Executor** generates a complete, environment-specific manifest instead; apply it and verify the same way. It can also carry the rights to [stop, pause and resume AI agents](/agents/stop-pause-resume). See [Local Executor](/execute/local-executor). Installing Edge is not required for either.
 
 ## What the Executor may do
 
 - Act **only with a consumed Permit** — one approved change, one workload, minutes, once. Enabling execution approves nothing.
-- Only `get`, `list` and `patch` on the workloads in the namespaces you chose. No cluster-admin, no wildcards, no secrets, no `delete`, no `create`, no `pods/exec`.
-- Apply only fixes ChangeGuard AI proposed _and_ that were approved by a person (Advise) or allowed by your policy (Auto) — [step 10](/start-here/advise-or-auto).
+- Only `get`, `list` and `patch` on the workloads in the namespaces you chose. No cluster-admin, no wildcards, no secrets, no `delete` or `create` of a workload, no `pods/exec`.
+- Apply only fixes ChangeGuard AI proposed _and_ that were approved by a person (Advise) or allowed by your policy (Auto) — [step 10](/start-here/advise-or-auto). A Local Executor with the lifecycle rights also carries out the orders a person gives to an AI agent.
 - Every applied fix is **verified** against fresh evidence before it is called successful, and every record keeps its approver, its policy version and its Permit.
 
 Deleting the access entry, the RoleBinding or the role revokes the grant immediately; the evidence side is unaffected. You can also revoke any live Permit, or disable execution for the environment, from the same panel.

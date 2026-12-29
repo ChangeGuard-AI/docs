@@ -11,14 +11,14 @@ icon: "ticket"
 
 **No ChangeGuard-governed write executes without a valid Permit.** The Executor never decides authorization — the Permit does.
 
-A ChangeGuard Permit is a short-lived, machine-verifiable authorization artifact. It is issued only after an authority exists — a signed-in operator's approval (Advise) or an explicit environment policy (Auto) — and it is bound to exactly one change:
+A ChangeGuard AI Permit is a short-lived, machine-verifiable authorization artifact. It is issued only after an authority exists — a signed-in operator's approval (Advise), an explicit environment policy (Auto) or a signed-in operator's [order to an AI agent](/agents/stop-pause-resume) — and it is bound to exactly one change:
 
 | Bound to | Meaning |
 | --- | --- |
-| **This action** | One patch to one workload. The canonical action is hashed and signed; a Permit for action A can never execute action B. |
+| **This action** | One patch to one workload, or one step of an order to one AI agent. The canonical action is hashed and signed; a Permit for action A can never execute action B. |
 | **This target** | One Deployment, StatefulSet or DaemonSet, by namespace and name. |
 | **This environment** | The environment's identity — for EKS, the cluster, account, region, endpoint and certificate authority — is signed into the Permit. |
-| **This approval or policy** | The approver and their role, or the policy id, version, scope and rule that authorized it. |
+| **This approval, order or policy** | The person who approved or ordered it and their role, or the policy id, version, scope and rule that authorized it. |
 | **This time window** | Issued, not-before and expiry timestamps. Default 10 minutes, never more than 15. |
 
 A Permit is **not** an API key, an environment unlock, a session, a standing grant, a broad write permission or a blanket AI permission. It authorizes one change, to one workload, in one environment, through one Executor, for minutes, once.
@@ -59,6 +59,7 @@ PROPOSE → IDENTIFY → UNDERSTAND → JUDGE → AUTHORIZE → PERMIT → EXECU
 
 - **Advise is the default.** No approval → no authorization → no Permit. Only a signed-in operator, admin or owner can approve a cluster write, and the approval must be confirmed with that person's passkey (`passkey_required` without one); an API key is refused (`human_authorization_required`).
 - **Auto issues a Permit only under an explicit policy** — namespaces, fix types, a confidence floor, an hourly cap — with a policy id and version. An empty or default policy **fails closed**. Putting an environment in Auto is confirmed with a passkey, which signs the exact policy. Outside the policy, the change waits for a human, exactly as in Advise.
+- **An order to an AI agent is its own authority.** A signed-in operator or admin gives it, with a reason; an API key cannot. Each step the Executor takes in your cluster gets its own Permit. See [Stop, pause and resume an agent](/agents/stop-pause-resume).
 - **Authority is bound to the exact action.** The authorization records the canonical action hash. If the proposal changes materially afterwards — patch, target, environment or kind — authority is withdrawn (`proposal_changed`) and a new approval and a new Permit are required.
 - **A policy edit bumps the policy version** and revokes every Permit issued under the old one (`policy_changed`). A change already consumed under the old version is past the commit point and completes under the authority it had; a change not yet consumed returns to a human. It is never re-authorized silently.
 
@@ -87,7 +88,7 @@ Only after that answers `200` does the Executor mint AWS credentials or touch th
     Single use is a database fact: an atomic update from `issued` to `consumed` together with the change moving to `applying`. A second attempt is refused as a replay; the same attempt re-delivering its claim is idempotent. Concurrent consumes yield exactly one winner. Executors also keep a local replay cache. A consume that never got an answer releases the local claim so the next poll retries as a **new** attempt, which ChangeGuard refuses if the first one had landed. Retries after a consume are explicit: a new change, a new authorization, a new Permit.
   </Accordion>
   <Accordion title="Revocation">
-    Revocation takes effect immediately, up to the commit point. A human revocation, a withdrawn approval, a material proposal change, a policy edit or an execution-path change that lands before consume makes the consume fail and revokes the Permit. Revocation and consume race on the same row lock; exactly one wins. After consume, the attempt holds the Permit — stopping an action already in flight is done with your own levers (delete the access entry, the RoleBinding or the role), and is visible as its outcome. Revocation reasons are a closed set, signed into history and never rewritten: `human_revocation`, `policy_changed`, `environment_retired`, `target_identity_changed`, `proposal_changed`, `approval_withdrawn`, `security_event`, `execution_disabled`. Revoking a Permit also withdraws the authorization and returns the change to *awaiting approval*. Operators revoke one Permit from the environment's Execution section or the change record; an admin can revoke every live Permit at once as a security event.
+    Revocation takes effect immediately, up to the commit point. A human revocation, a withdrawn approval, a material proposal change, a policy edit or an execution-path change that lands before consume makes the consume fail and revokes the Permit. Revocation and consume race on the same row lock; exactly one wins. After consume, the attempt holds the Permit — stopping an action already in flight is done with your own levers (delete the access entry, the RoleBinding or the role), and is visible as its outcome. Revocation reasons are a closed set, signed into history and never rewritten: `human_revocation`, `policy_changed`, `environment_retired`, `target_identity_changed`, `proposal_changed`, `approval_withdrawn`, `security_event`, `execution_disabled`, `key_rotated`. For an order to an AI agent they are also `agent_blocked`, `order_cancelled`, `order_finished` and `superseded`. Revoking a Permit also withdraws the authorization and returns the change to *awaiting approval*. Operators revoke one Permit from the environment's Execution section or the change record; an admin can revoke the live Permits of all changes at once as a security event. To withdraw the Permits of an order, cancel the order or block the agent.
   </Accordion>
   <Accordion title="Immutability">
     A database trigger forbids changing any signed field. Status only moves out of `issued`. The outcome is written once. Permit events are append-only.
@@ -101,7 +102,7 @@ Only after that answers `200` does the Executor mint AWS credentials or touch th
 
 The Permit signs the environment's identity, not just its name. For the Cloud Executor that means the EKS cluster, account and region plus the endpoint and the certificate authority pinned at discovery: a swapped endpoint never reaches AWS, and a Permit for environment A is refused by the Executor serving environment B. Execution identity is itself per environment — the execution role, the Kubernetes group and the RBAC names all carry the environment's instance — so two environments on one physical cluster never share write authority. See [Environment isolation](/security/environment-isolation).
 
-The action is bound by its canonical form — sorted keys, no insignificant whitespace, no ambiguity — and its hash. The issuer and the Executor are pinned to the same golden vectors, so a third-party Executor can test its implementation against them. The Executor applies only the signed bytes: a strategic-merge patch, with the field manager `changeguard-executor`, read back after writing.
+The action is bound by its canonical form — sorted keys, no insignificant whitespace, no ambiguity — and its hash. The issuer and the Executor are pinned to the same golden vectors, so a third-party Executor can test its implementation against them. For a fix, the Executor applies only the signed bytes: a strategic-merge patch, with the field manager `changeguard-executor`, read back after writing.
 
 ## What you see in the product
 
