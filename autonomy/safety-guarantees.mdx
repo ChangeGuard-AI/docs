@@ -30,14 +30,14 @@ Governed execution is only trustworthy if its safety properties are _invariants_
 - **Server-side field allowlist.** Every manifest patch — model-generated or not — is validated against an allowlist of safe operational fields (resources, replicas, environment variables, probes, and similar). Patches that touch identity or metadata are rejected. The Executor re-checks the same allowlist and refuses exec probes.
 - **Fixes are manifest patches only.** Code-level fixes are never executed automatically, in any mode, under any policy.
 - **An order to an AI agent changes three things only:** the replica count of its workload, the time of its last restart, and ChangeGuard AI's own isolation policy. See [Stop, pause and resume an agent](/agents/stop-pause-resume).
-- **One remediation per workload at a time.** While any remediation or rollback is in flight for a workload, further apply requests are refused.
+- **One generated fix per workload at a time.** While a change is in flight for a workload, ChangeGuard AI generates no other fix for it.
 
 ## What happens when a fix is wrong
 
-- **No un-undoable writes.** Pre-state is captured read-before-write before the first apply; if it cannot be recorded, the Executor refuses to execute. See [Compensating actions](/autonomy/compensating-actions).
+- **No write without a recorded pre-state.** Pre-state is captured read-before-write before the first apply; if it cannot be recorded, the Executor refuses to execute. See [Compensating actions](/autonomy/compensating-actions).
 - **Drift refusal.** If the touched fields changed since the remediation (a human intervened), the rollback stops rather than overwriting — preserving the human's change and escalating.
 - **Exactly one compensating action,** under its own authority and its own Permit — no retry loops, no rollback-of-a-rollback — and a rollback terminal state always leaves the incident `escalated`, never silently resolved.
-- **VERIFIED requires observation.** No fresh evidence, no VERIFIED. Still unhealthy after the window → failed. A silent attempt is `unreported`, failed and escalated — never assumed to have worked.
+- **A fix is VERIFIED only by observation.** No fresh evidence, no VERIFIED. Still unhealthy after the window → failed. A silent attempt is `unreported`, failed and escalated — never assumed to have worked.
 
 ## Failure modes, by design
 

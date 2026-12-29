@@ -1,7 +1,7 @@
 ---
 title: "Verification"
 sidebarTitle: "Verification"
-description: "ChangeGuard never claims success it hasn't observed. VERIFIED requires fresh evidence from the environment showing the permitted state, healthy — attributed to the change by its Permit and attempt, never by recency."
+description: "ChangeGuard AI never claims success it hasn't observed. VERIFIED requires fresh evidence from the environment showing the workload rolled out and healthy, attributed to the change by its Permit and attempt, never by recency."
 icon: "clipboard-check"
 ---
 
@@ -11,7 +11,7 @@ Applying a fix is not the same as fixing the problem. ChangeGuard treats every a
 
 1. The Executor consumes the Permit, records the pre-state, applies the signed patch, and reports the result under the **Permit id and attempt id**. The change reads **Action applied**.
 2. ChangeGuard waits for **fresh evidence** of the same environment — a new observation written at least **90 seconds** after the action was applied, from the same collection that detected the incident (Fleet, Edge or both).
-3. **VERIFIED** only when that observation shows the permitted state: the workload is found, the patched values are present, every replica is updated and available, and the pods are healthy. The incident is resolved with explicit attribution — which change fixed it, who or what authorized it, which Permit governed it, and when verification confirmed it.
+3. **VERIFIED** only when that observation shows the workload found, at the replica count the change set, every replica updated and available, and the pods healthy. The incident is resolved with explicit attribution — which change fixed it, who or what authorized it, which Permit governed it, and when verification confirmed it.
 4. **Still unhealthy after 20 minutes** → the change is marked `failed` with a `verify_failed` audit event, and for manifest fixes exactly one [compensating action](/autonomy/compensating-actions) is proposed — under its own authority and its own Permit.
 5. **No report at all** → an attempt that does not report within 15 minutes is recorded `unreported`, the change `failed`, and a human is escalated. A late report cannot rewrite it.
 
@@ -23,7 +23,7 @@ An outcome is attached to a change by the Permit and attempt it names. If two ch
 
 ## Verification applies to rollbacks too
 
-A rollback is itself a change with its own Permit, and it gets the same treatment: after the Executor restores the pre-remediation state, a fresh observation must confirm the restore. A confirmed rollback moves the original change to `rolled_back` with a `rollback_verified` audit event; a rollback that cannot be confirmed within its own window is marked `failed` once, with a `rollback_failed` event. Either way the incident is **escalated** — a verified rollback restores your environment, but it does not fix the underlying problem, so the loop always ends with a human in it.
+A rollback is itself a change with its own Permit. The Executor reads the restored fields back after writing them, and the restore is confirmed only when they match the pre-remediation state. A confirmed rollback moves the original change to `rolled_back` with a `rollback_verified` audit event; a rollback that cannot be confirmed within its own window is marked `failed` once, with a `rollback_failed` event. Either way the incident is **escalated** — a verified rollback restores your environment, but it does not fix the underlying problem, so the loop always ends with a human in it.
 
 ## Why this matters
 

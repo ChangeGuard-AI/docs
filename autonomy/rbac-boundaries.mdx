@@ -22,8 +22,8 @@ The execution role is always a different role from the read role (`read_write_no
 Everything about execution carries the environment's instance — `<environment-slug>-<10 hex of a hash of tenant and environment>`:
 
 - the IAM role `ChangeGuardExecutor-<instance>` (Cloud) or the ServiceAccount `changeguard-local-executor-<instance>` (Local);
-- the Kubernetes group `changeguard:executor:<instance>`;
-- the ClusterRole `changeguard-executor-<instance>` and the RoleBindings of the same name in each granted namespace.
+- the Kubernetes group `changeguard:executor:<instance>` (Cloud);
+- the ClusterRole and the RoleBindings in each granted namespace: `changeguard-executor-<instance>` (Cloud) or `changeguard-local-executor-<instance>` (Local).
 
 Two environments on one physical cluster — even two tenants in one AWS account — never share a role ARN, an EKS access entry or a write-authority group. The invariant ChangeGuard enforces at issuance and again at consume:
 
@@ -55,9 +55,9 @@ Before an environment is execution-ready, and again every 12 hours, ChangeGuard 
 | Assume execution role | Executor | a 15-minute session with the external ID |
 | EKS authentication | Executor | the access entry maps the role |
 | Environment match | Executor | TLS against the pinned CA, a token bound to that cluster, the probe Permit binds it |
-| Required access | Executor | `get`/`list`/`patch` on workloads in every chosen namespace |
+| Required access | Executor | `get`/`list`/`patch` on Deployments in every chosen namespace |
 | No excess authority | Executor | **cannot** delete or create workloads, exec, read Secrets, escalate, impersonate, use wildcards or act cluster-wide |
-| Namespace scope | Executor | nothing outside the chosen namespaces |
+| Namespace scope | Executor | no `patch` in `kube-system`, `default` or an unused namespace |
 | Permit verification | Executor | verified a signed probe Permit against the published key |
 
 A path verifies for 24 hours. A failed verification takes the path out of service and revokes its live Permits.
@@ -78,7 +78,7 @@ Every one of these is under your control, effective immediately, with no ChangeG
 - **Delete the EKS access entry, the RoleBinding or the execution role** — the Cloud Executor can no longer act in that environment.
 - **Scale the Local Executor to zero, delete its manifest, or revoke its API key** — queued work holds; nothing executes.
 - **Shrink the RoleBindings** — writes outside the new scope fail at the API server.
-- **Disable execution, revoke Permits, or set the mode back to Advise** in ChangeGuard — nothing further is served.
+- **Disable execution, or withdraw the approval,** in ChangeGuard AI: nothing further is served. **Set the mode back to Advise:** the policy authorizes nothing further.
 
 <Note>
   The Executor is intentionally boring: verify, consume once, record pre-state, apply one change, read back, report. Analysis, authorization, Permit issuance, verification and audit all live in the control plane, where they cannot widen cluster access. Executor liveness is monitored — a stale Executor is flagged in the product, so "nothing is happening" is always distinguishable from "nothing is wrong".

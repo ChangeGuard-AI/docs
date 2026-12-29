@@ -32,7 +32,7 @@ All API requests require authentication via one of:
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/api/clusters` | List clusters |
-| GET | `/api/cluster?id=X` | Get cluster snapshot |
+| GET | `/api/cluster?clusterId=X` | Get cluster snapshot |
 | GET | `/api/score-history?clusterId=X` | Score history |
 | GET | `/api/export?clusterId=X&format=csv` | Export report |
 | GET | `/api/audit` | Audit trail |
@@ -54,7 +54,7 @@ All API requests require authentication via one of:
 
 ## Response Format
 
-All responses are JSON. Errors return:
+Responses are JSON, except CSV exports. Most errors return:
 
 ```json
 {
