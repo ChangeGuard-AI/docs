@@ -139,10 +139,10 @@ flowchart LR
 ```
 
 - The **Cloud Executor** runs in ChangeGuard's estate. For each environment you enable, it assumes a role in _your_ AWS account — `ChangeGuardExecutor-<environment-instance>`, with **no AWS permissions** and a trust policy admitting only ChangeGuard's Cloud Executor with your external ID — and authenticates to exactly that cluster through an EKS access entry you created, as a Kubernetes group that holds `get`, `list` and `patch` on workloads in the namespaces you chose. Nothing is installed.
-- The **Local Executor** is the same component running inside your cluster, for topologies or policies that require local presence, under a per-environment ServiceAccount with the same narrow grant.
+- The **Local Executor** is the same component running inside your cluster, for topologies or policies that require local presence, under a per-environment ServiceAccount with the same narrow grant, and the [lifecycle rights](/execute/local-executor#lifecycle-rights-for-ai-agents) if you install them.
 - Either Executor acts only on a Permit — signed in AWS KMS, bound to one action, one target, one environment, one approval or policy and a window of minutes, used once — and ChangeGuard verifies the outcome from fresh evidence afterwards. **VERIFIED** is never assumed.
 
-Nothing about Fleet or the Edge collector grants write access, and the Executor's identity cannot read Secrets, exec into pods, delete or create resources, or change RBAC. See [Cloud Executor](/execute/cloud-executor), [Local Executor](/execute/local-executor) and [Execution authority and least privilege](/autonomy/rbac-boundaries).
+Nothing about Fleet or the Edge collector grants write access, and the Executor's identity cannot read Secrets, exec into pods, delete or create workloads, or change RBAC. See [Cloud Executor](/execute/cloud-executor), [Local Executor](/execute/local-executor) and [Execution authority and least privilege](/autonomy/rbac-boundaries).
 
 ## Where data lives
 
