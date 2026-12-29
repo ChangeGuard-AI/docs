@@ -11,7 +11,7 @@ sidebarTitle: "Install ChangeGuard Edge"
 This page is written so that if you run each step in order and see the result shown under it, you are done — with no guesswork about whether it worked.
 
 <Note>
-  You should have finished [Before you install](/get-started/before-you-install). You need a cluster on **Kubernetes 1.24\+** reachable with `kubectl`, **Helm 3.8\+**, cluster-scoped install rights (no `cluster-admin` required), outbound HTTPS to `api.changeguard.ai:443` (no proxy), and a ChangeGuard AI **API key**.
+  You should have finished [Before you install](/get-started/before-you-install). You need a cluster on **Kubernetes 1.24\+** reachable with `kubectl`, **Helm 3.8\+**, [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) for the one-line installer, cluster-scoped install rights (no `cluster-admin` required), outbound HTTPS to `api.changeguard.ai:443` (no proxy), and the cluster added under **Environments → Add environment → Kubernetes**, which makes its **API key**.
 </Note>
 
 ## Step 1 — Point kubectl at the right cluster
@@ -52,7 +52,7 @@ Pick **one** of the two options. Both install the same thing: the operator into 
       Paste your real key only at the prompt. Never paste a real key into a shared terminal, a ticket, or a screenshot.
     </Warning>
 
-    Optional environment variables: `CG_PROVIDER` (`EKS`, `GKE`, `AKS`, or `Kubernetes`; default `Kubernetes`) and `CG_REGION` (default `us-east-1`) — both are display metadata for the dashboard.
+    Optional environment variables: `CG_PROVIDER` (`EKS`, `GKE`, `AKS`, or `Kubernetes`; default `Kubernetes`) and `CG_REGION`. Set both to what your cloud shows for the cluster.
   </Tab>
   <Tab title="Helm directly (most control)">
     Use this in CI, GitOps, or when you want to see every flag.
@@ -72,14 +72,14 @@ Pick **one** of the two options. Both install the same thing: the operator into 
     unset CG_API_KEY
     ```
 
-    `agent.clusterName` is **required**: the chart refuses to render without it. The collector starts once the `changeguard-credentials` Secret exists. Optionally add `--set agent.provider=<EKS|GKE|AKS|Kubernetes>` (default `Kubernetes`) and `--set agent.region=<region>` (default `us-east-1`) for dashboard display. Security scanning is **on by default** (`agent.security.enabled=true`), which includes a privileged Falco DaemonSet — see [Permissions & RBAC](/get-started/permissions#security-scanners-optional-on-by-default).
+    `agent.clusterName` is **required**: the chart refuses to render without it. The collector starts once the `changeguard-credentials` Secret exists. Optionally add `--set agent.provider=<EKS|GKE|AKS|Kubernetes>` (default `Kubernetes`) and `--set agent.region=<region>`, as your cloud shows them for the cluster. Security scanning is **on by default** (`agent.security.enabled=true`), which includes a privileged Falco DaemonSet — see [Permissions & RBAC](/get-started/permissions#security-scanners-optional-on-by-default).
 
     You can still pass `--set agent.apiKey=...`, but the key is then stored in the Helm release record and can end up in your shell history.
   </Tab>
 </Tabs>
 
 <Check>
-  The command exits `0` and prints the installed release name (`changeguard`). **That's the install done** — verification is the next page.
+  The command exits `0`. The installer ends with `ChangeGuard AI is installed`; Helm prints the release name (`changeguard`). **That's the install done** — verification is the next page.
 </Check>
 
 ## What the install created
@@ -95,6 +95,8 @@ So you can review — or fully remove — everything:
 | Deployment | `changeguard-collector` | `changeguard-agent` |
 | Secret | `changeguard-credentials` (key `api-key`), created by you or by the installer | `changeguard-agent` |
 | CronJob / DaemonSet | security scanners (optional) | `changeguard-agent` |
+| Deployment | `changeguard-falcosidekick`, with Falco | `changeguard-agent` |
+| Deployment, CronJob | `holmesgpt-holmes` and `changeguard-sentinel` (AI investigator) | `changeguard-agent` |
 
 No PersistentVolumeClaims are created, and **none of your existing workloads are modified**. The Edge collector is read-only, always. ChangeGuard AI acts only through a separately enabled Executor, under a short-lived Permit — see [Enable execution](/start-here/enable-remediation); installing Edge is not a prerequisite for that.
 
