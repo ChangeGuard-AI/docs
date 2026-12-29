@@ -20,7 +20,7 @@ POST /api/auth/login
 
 ```json
 {
-  "token": "tok_abc123...",
+  "token": "eyJhbGciOi...",
   "email": "user@company.com",
   "tenantId": "uuid-here",
   "expiresAt": "2026-03-16T20:00:00Z"
@@ -37,9 +37,11 @@ POST /api/auth/signup
 {
   "company": "Acme Corp",
   "email": "admin@acme.com",
-  "password": "min-8-characters"
+  "password": "Choose-1-strong-password"
 }
 ```
+
+A password has 8 to 72 characters, with an upper case letter, a lower case letter and a number.
 
 **Response:**
 
@@ -53,7 +55,7 @@ POST /api/auth/signup
   "trialEndsAt": "2027-01-04T15:30:00Z",
   "trialDays": 7,
   "apiKey": "cg_abc123...",
-  "token": "tok_xyz789...",
+  "token": "eyJhbGciOi...",
   "expiresAt": "2026-12-28T23:30:00Z",
   "message": "Welcome to ChangeGuard AI! Your 7-day trial ends on 4 January 2027. Save your API key — it cannot be retrieved again."
 }
@@ -70,7 +72,7 @@ POST /api/auth/verify
 ```
 
 ```json
-{ "token": "tok_abc123..." }
+{ "token": "eyJhbGciOi..." }
 ```
 
 ## Refresh Token
@@ -80,7 +82,7 @@ POST /api/auth/refresh
 ```
 
 ```json
-{ "token": "tok_abc123..." }
+{ "token": "eyJhbGciOi..." }
 ```
 
 Returns a new token of the same session, good for 8 hours. A session can be renewed for 30 days after you signed in.
@@ -104,6 +106,6 @@ Authorization: Bearer TOKEN
 ```json
 {
   "currentPassword": "old-password",
-  "newPassword": "new-password-min-8"
+  "newPassword": "Choose-1-new-password"
 }
 ```

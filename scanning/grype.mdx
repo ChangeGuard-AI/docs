@@ -3,14 +3,13 @@ title: "Grype"
 description: "Container image vulnerability (CVE) scanning"
 ---
 
-Grype scans every container image running in your cluster for known vulnerabilities using the Grype vulnerability database.
+Grype scans the container images running in your cluster, up to 50 unique images per scan, for known vulnerabilities that have a fix, using the Grype vulnerability database.
 
 ## Features
 
 - **Scheduled scans** — every 4 hours by default
-- **Scan on deploy** — triggers when new images appear
+- **First scan at install**: one scan runs right after the install, then on the schedule
 - **Severity filtering** — configurable threshold
-- **SBOM integration** — scans SBOMs when Syft is enabled (faster)
 
 ## Configuration
 
@@ -21,9 +20,8 @@ spec:
       enabled: true
       schedule: "0 */4 * * *"
       severityThreshold: medium
-      scanOnDeploy: true
 ```
 
 ## Dashboard
 
-Results appear in **Security Scanning → Vulnerabilities** with CVE ID, severity, affected package, fixed version, and impacted pods.
+On **Overview**, open **Cluster health details**, then **CVEs Found (Grype)**. The **CVEs** tab lists CVE ID, severity, package, installed and fixed version, and image.

@@ -14,23 +14,23 @@ Authorization: Bearer TOKEN
 ```json
 [
   {
-    "timestamp": "2026-03-16T12:00:00Z",
-    "score": 87,
-    "nodes": 3,
-    "pods": 24,
-    "risks": 2
+    "recorded_at": "2026-03-16T12:00:00Z",
+    "csc_score": 87,
+    "node_count": 3,
+    "pod_count": 24,
+    "risk_count": 2
   },
   {
-    "timestamp": "2026-03-16T12:00:10Z",
-    "score": 87,
-    "nodes": 3,
-    "pods": 24,
-    "risks": 2
+    "recorded_at": "2026-03-16T12:00:10Z",
+    "csc_score": 87,
+    "node_count": 3,
+    "pod_count": 24,
+    "risk_count": 2
   }
 ]
 ```
 
-Returns up to 8,640 data points (24 hours at 10-second intervals). History is persisted in PostgreSQL and survives backend restarts.
+Returns up to 8,640 data points (24 hours at 10-second intervals).
 
 ## Export as CSV
 
@@ -53,7 +53,7 @@ GET /api/export?clusterId=production&format=csv
 Authorization: Bearer TOKEN
 ```
 
-Exports a complete security posture report including deployments, pods, risks, and nodes.
+Exports the CSC score, deployments, pods, risks and nodes.
 
 ```bash
 GET /api/export?clusterId=production&format=json

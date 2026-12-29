@@ -1,22 +1,13 @@
 ---
 title: "AI Analysis"
-description: "Model-assisted analysis on Amazon Bedrock, with optional NVIDIA NIM for self-hosted inference"
+description: "Model-assisted analysis on Amazon Bedrock"
 ---
 
 <Info>
-  **Scope.** This page covers the model-assisted _explanations_ of posture findings produced by the optional Edge collector's scanners. ChangeGuard's **judgment** (SHIP / HOLD / BLOCK) is deterministic and runs in the control plane, and the model-formed **engineering intelligence** capabilities (the Engineering Opinion with its Reasoning and Experience, and the incident workspace's AI participant) run on Amazon Bedrock in the control plane with a preferred model and a permanent fallback, while the Engineering Advisor makes no model call; see [Model availability](/intelligence/model-availability). None of these is affected by the settings below. Self-hosted inference for judgment and reasoning is **roadmap** — see [Known limitations and roadmap](/concepts/limitations-and-roadmap).
+  **Scope.** This page covers the model-assisted _explanations_ of posture findings produced by the optional Edge collector's scanners. ChangeGuard AI's **judgment** (SHIP / HOLD / BLOCK) is deterministic and runs in the control plane, and the model-formed **engineering intelligence** capabilities (the Engineering Opinion with its Reasoning and Experience, and the incident workspace's AI participant) run on Amazon Bedrock in the control plane with a preferred model and a permanent fallback, while the Engineering Advisor makes no model call; see [Model availability](/intelligence/model-availability). Self-hosted inference for judgment and reasoning is **roadmap** — see [Known limitations and roadmap](/concepts/limitations-and-roadmap).
 </Info>
 
-ChangeGuard AI includes model-assisted analysis of your cluster's security posture — the backend owns the facts and the numbers; the model writes the language. By default this runs server-side on **Amazon Bedrock** — there is nothing to install and no GPU required. For the Edge collector's on-cluster scan analysis, you can optionally route that inference through **NVIDIA NIM** instead (an Edge chart setting, off by default).
-
-## Inference backends
-
-| Backend | Where it runs | Requirements |
-| --- | --- | --- |
-| **Amazon Bedrock** (default) | ChangeGuard AI platform (managed) | None — built in |
-| **NVIDIA NIM — Cloud** | NVIDIA-hosted API | NVIDIA API key |
-| **NVIDIA NIM — AWS** | Your SageMaker/EC2 endpoint | NIM deployed |
-| **NVIDIA NIM — on-cluster** | NIM container in your cluster | GPU node |
+ChangeGuard AI includes model-assisted analysis of your cluster's security posture — the backend owns the facts and the numbers; the model writes the language. This runs server-side on **Amazon Bedrock**: there is nothing to install and no GPU required.
 
 ## What AI Analyzes
 
@@ -24,20 +15,3 @@ ChangeGuard AI includes model-assisted analysis of your cluster's security postu
 - **Remediation guidance** — specific commands to fix issues
 - **Compliance mapping** — which controls a finding affects
 - **Attack path narrative** — privilege escalation chains in plain English
-
-## Configuration
-
-<Note>
-  AI analysis works out of the box on Amazon Bedrock — no configuration required. Add an `ai` block to your `ChangeGuardAgent` resource only if you want to route inference through NVIDIA NIM instead.
-</Note>
-
-```yaml
-spec:
-  ai:
-    mode: cloud
-    apiKeySecretRef:
-      name: nvidia-api-key
-    model: "meta/llama-3.1-70b-instruct"
-```
-
-See [NVIDIA NIM Integration](/ai/nvidia-nim) for detailed setup.

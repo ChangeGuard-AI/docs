@@ -7,15 +7,15 @@ ChangeGuard AI includes five integrated security scanners, all managed by the op
 
 <CardGroup cols={2}>
   <Card title="KubeBench" icon="list-check" href="/scanning/kubebench">
-    CIS Kubernetes Benchmark — tests cluster configuration against industry-standard security controls.
+    The checks of the CIS Kubernetes Benchmark.
   </Card>
 
   <Card title="Grype" icon="bug" href="/scanning/grype">
-    Container image CVE scanning — finds known vulnerabilities in every running image.
+    Container image CVE scanning: finds known vulnerabilities in your running images.
   </Card>
 
   <Card title="Falco" icon="eye" href="/scanning/falco">
-    Runtime threat detection — monitors syscalls on every node via eBPF.
+    Runtime threat detection: monitors syscalls on your Linux nodes via eBPF.
   </Card>
 
   <Card title="Pluto" icon="triangle-exclamation" href="/scanning/pluto">
@@ -30,18 +30,13 @@ ChangeGuard AI includes five integrated security scanners, all managed by the op
 ## How Scanning Works
 
 1. **KubeBench, Grype, Pluto, Syft** run as Kubernetes CronJobs on configurable schedules
-2. **Falco** runs as a DaemonSet on every node (continuous monitoring)
+2. **Falco** runs as a DaemonSet on your Linux nodes (continuous monitoring)
 3. Results are pushed to the ChangeGuard AI backend automatically
 4. The dashboard aggregates findings into the CSC score and dedicated views
 
 ## CSC Score Impact
 
-| Scanner | Max Impact | Triggered By |
-| --- | --- | --- |
-| KubeBench | 15 points | Failing CIS checks |
-| Grype | 15 points | Critical/high CVEs |
-| Falco | 10 points | Runtime alerts |
-| Pluto | 5 points | Deprecated APIs |
+Critical, high and medium CVEs take 5, 3 and 1 points each off the CSC Score, up to 25. CIS checks count toward the Posture dimension and runtime alerts toward the Security dimension.
 
 ## Configuration
 

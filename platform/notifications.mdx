@@ -5,7 +5,7 @@ description: "Slack, Teams, and webhook alerts"
 
 ## Setup
 
-Go to **Notification Channels** in the dashboard sidebar to add a webhook.
+Go to **Settings → Notifications** to add a webhook.
 
 <Note>
   ChangeGuard AI sends notifications only to destinations on its outbound allowlist. Slack incoming webhooks (`hooks.slack.com`) are on it today. A Microsoft Teams or generic webhook address is not delivered to until ChangeGuard AI adds its host: contact [support](mailto:support@changeguard.ai) before you rely on one.
@@ -14,12 +14,12 @@ Go to **Notification Channels** in the dashboard sidebar to add a webhook.
 ### Slack
 
 1. Create a Slack webhook at [api.slack.com/messaging/webhooks](https://api.slack.com/messaging/webhooks)
-2. In ChangeGuard AI, click **Add Channel** → type: `slack`, paste the webhook URL
+2. In ChangeGuard AI, click **Add channel**, choose **Slack**, paste the webhook URL and click **Create channel**
 
 ### Microsoft Teams
 
 1. Create an Incoming Webhook connector in your Teams channel
-2. In ChangeGuard AI, click **Add Channel** → type: `teams`, paste the webhook URL
+2. In ChangeGuard AI, click **Add channel**, choose **Microsoft Teams**, paste the webhook URL and click **Create channel**
 
 ### Generic Webhook
 
@@ -54,4 +54,4 @@ An [emergency stop of an AI agent](/agents/stop-pause-resume), or a block of its
 - **Create:** `POST /api/notifications/channels`
 - **Delete:** `DELETE /api/notifications/channels`
 
-All operations require operator role or higher.
+These requests use a signed-in session on the Starter plan or higher. Creating and deleting a channel requires the operator role or higher.
