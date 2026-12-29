@@ -92,7 +92,7 @@ helm upgrade changeguard changeguard/changeguard-operator \
 
 ## Security scanners
 
-The optional scanners (CIS via KubeBench, CVE via Grype, deprecated-APIs via Pluto, SBOM via Syft, runtime via Falco) run as jobs in `changeguard-agent`. They are **plan-gated** — availability depends on your plan. Their findings are sent to the control plane; the scanned images and manifests are not.
+The optional scanners (CIS via KubeBench, CVE via Grype, deprecated-APIs via Pluto, SBOM via Syft, runtime via Falco) run as jobs in `changeguard-agent`. Runtime findings are on every plan; the other scanners are **plan-gated** — availability depends on your plan. Their findings are sent to the control plane; the scanned images and manifests are not.
 
 ## Troubleshooting quick reference
 

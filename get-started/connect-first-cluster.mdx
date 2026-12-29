@@ -66,6 +66,7 @@ The collector serves health on port `9090` (`/healthz` liveness, `/readyz` readi
 | Symptom | Most likely cause | What to check |
 | --- | --- | --- |
 | Collector logs show repeated `401` | Wrong or revoked API key | Re-check the key; re-run the [install](/get-started/install) with a valid key. |
+| Collector logs show `403` with `key_environment_mismatch` | The API key was made for another environment | Use this environment's own install command. See [Keys from an install command](/security/api-keys#keys-from-an-install-command). |
 | Collector logs show connection timeouts | No egress to `api.changeguard.ai:443` | Confirm outbound HTTPS and DNS. **There is no HTTP-proxy support today** — the cluster needs direct egress. |
 | Cluster never appears in Fleet | Collector not `Ready` | Confirm Step 2 is green; give it a few minutes; check the logs for pushes. |
 | Operator `CrashLoopBackOff` | RBAC or CRD not applied | `kubectl describe`/`logs` in `changeguard-system`; confirm the CRD installed. |
