@@ -22,12 +22,14 @@ unset CG_API_KEY
 | --- | --- | --- |
 | `changeguard-operator` | Deployment | Controller (watches ChangeGuardAgent CRDs) |
 | `changeguard-collector` | Deployment | Read-only data collector (snapshots every 10s) |
-| `changeguard-bench` | CronJob | CIS benchmark scanner (KubeBench) |
+| `changeguard-kubebench` | CronJob | CIS benchmark scanner (KubeBench) |
 | `changeguard-grype` | CronJob | Container image CVE scanner |
 | `changeguard-syft` | CronJob | SBOM generator |
 | `changeguard-pluto` | CronJob | Deprecated API detector |
-| `changeguard-falco` | DaemonSet | Runtime syscall monitor (every node) |
-| `changeguard-sidekick` | Deployment | Falco alert forwarder |
+| `changeguard-falco` | DaemonSet | Runtime syscall monitor (Linux nodes) |
+| `changeguard-falcosidekick` | Deployment | Falco alert forwarder |
+| `holmesgpt-holmes` | Deployment | AI investigator |
+| `changeguard-sentinel` | CronJob | The AI investigator's daily run |
 
 ## RBAC
 
@@ -39,9 +41,10 @@ The chart creates a read-only ClusterRole for the collector. It reads pods, depl
 
 ## Requirements
 
-- Kubernetes 1.25+
-- `helm` 3.8+ and `kubectl` (for installation)
+- Kubernetes 1.24+
+- `helm` 3.8+ and `kubectl` (for installation), and [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) for the one-line installer
 - Outbound HTTPS to `api.changeguard.ai`
+- The cluster added under **Environments → Add environment → Kubernetes**, which makes its API key
 - For Falco: Linux kernel 5.8+ (modern_ebpf driver)
 
 ## Helm Install

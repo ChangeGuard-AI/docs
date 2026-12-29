@@ -25,23 +25,22 @@ Each audit entry includes:
 | Field | Description |
 | --- | --- |
 | Timestamp | UTC time of the event |
-| User | Email of the user or `agent` for automated events |
-| Source IP | Originating IP address (from `X-Forwarded-For`) |
-| Cluster | Cluster name and ID |
+| User | The member or service that acted |
+| Cluster | The environment |
 | Resource | Kubernetes resource involved (e.g., `deployment/api-server`) |
 | Action | What was attempted (deploy, validate, sync) |
-| Decision | Gate result (SAFE, REVIEW, BLOCK) |
+| Decision | Gate result (SAFE, WARN, BLOCK) |
 | CSC Score | Score at the time of the event |
 | Risks | Active risks that influenced the decision |
 
 ## Audit Export
 
-Export the full audit trail as CSV or JSON from the **Audit trail** view (open it from the command palette, or from an environment's page) with **Export CSV** / **Export JSON**, or from `GET /api/audit/export`.
+Export the audit log as CSV or JSON from the **Audit trail** view (open it from the command palette, or from an environment's page) with **Export CSV** / **Export JSON**, or from `GET /api/audit/export`. One export holds up to 1,000 entries; choose start and end dates to export the next ones.
 
-The CSV includes all fields above, plus GitHub/GitLab context (PR number, approval status, CI pass/fail, branch, commit SHA) when available. Source IP is included in every row for incident correlation.
+The CSV includes all fields above, plus GitHub/GitLab context (PR number, approval status, CI pass/fail, branch, commit SHA) when available. Approvals and Permits are on each incident's timeline, as JSON from `GET /api/timeline?incident_id=<id>`.
 
 <Tip>
-  Use audit exports for compliance reviews, incident investigations, and change management reporting. The export covers your full history — there is no time limit on retention.
+  Use audit exports for compliance reviews, incident investigations, and change management reporting.
 </Tip>
 
 ## Security Headers
@@ -70,12 +69,10 @@ ChangeGuard AI logs security-relevant events for monitoring:
 
 - **Login success:** Email, tenant, source IP
 - **Login failure:** Email, source IP
-- **Rate limiting:** Email, source IP, endpoint
-- **API key creation/revocation:** Key prefix, scope, tenant
+- **Sign-in rate limiting:** Email, source IP
+- **API key creation and revocation:** The key's id or fingerprint, tenant
 - **Integration config changes:** Provider, tenant
-- **Webhook blocks:** URL, reason (SSRF prevention)
-
-These logs are available via Kubernetes log aggregation on the backend deployment.
+- **Blocked notifications:** Channel, reason (SSRF prevention)
 
 ## Certifications and controls
 
@@ -87,7 +84,7 @@ ChangeGuard AI does **not** currently hold SOC 2, ISO 27001, FedRAMP or any othe
 | **Availability** | Azure Kubernetes Service with nodes in two availability zones; PostgreSQL with a weekly full backup, daily differentials and continuous log archiving to Amazon S3; health monitoring |
 | **Confidentiality** | Customer content encrypted with AES-256-GCM before it is stored, encrypted backups, tenant isolation enforced in the database, no secret collection, token masking |
 | **Processing Integrity** | Append-only, hash-chained audit trail on every decision and every Permit event, with signed checkpoints; deterministic scoring; observation required for VERIFIED |
-| **Privacy** | Data minimization, no PII collection beyond login email, cascading deletion |
+| **Privacy** | Data minimization, no PII collection beyond login email, deletion of an environment's data when it is removed |
 
 <Info>
   If your organization requires a formal attestation, a security questionnaire, or has specific compliance questions, contact [security@changeguard.ai](mailto:security@changeguard.ai) — you will get an exact answer about what exists today.

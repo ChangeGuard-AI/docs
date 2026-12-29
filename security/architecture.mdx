@@ -101,7 +101,7 @@ ChangeGuard AI enforces tenant isolation in two independent layers:
 The application's database role does not have the privilege to bypass these policies, and the audit log is append-only at the grant level: the backend can write new entries but cannot modify or delete existing ones. Forensic integrity does not depend on application correctness.
 
 <Info>
-  Tenants cannot access, query, or infer the existence of other tenants' data. There is no shared namespace or cross-tenant aggregation. Cross-tenant operations (used internally for billing, support, and account provisioning) are routed through a separate code path that is reviewed independently and is not reachable through the public API.
+  Tenants cannot access, query, or infer the existence of other tenants' data. There is no shared namespace or cross-tenant aggregation. Cross-tenant operations (used internally for billing, support, and account provisioning) are routed through a separate code path that only ChangeGuard AI staff signed in with a passkey can reach.
 </Info>
 
 ## SSRF Protection
