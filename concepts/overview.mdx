@@ -27,7 +27,7 @@ PROPOSE → IDENTIFY → UNDERSTAND → JUDGE → AUTHORIZE → PERMIT → EXECU
 | **Judgment** — SHIP / HOLD / BLOCK | What ChangeGuard AI believes about this change against this environment right now, with the reasons and an explicit list of the evidence it had and did not have. Deterministic for the same inputs; the CSC score is its numeric form. Judgment authorizes nothing. | **Live** |
 | **ChangeGuard Permit** | A short-lived, machine-verifiable authorization bound to this action, this target, this environment, this approval or policy, and this time window. Signed in AWS KMS, used once, revocable, expiring in minutes. [Details](/govern/permit) | **Live**, paid plans |
 | **Executor** | What acts. The **Cloud Executor** runs in ChangeGuard AI's estate with a per-environment role that has no AWS permissions — nothing to install. A **Local Executor** runs in your cluster where topology or policy requires it. Both apply only what a consumed Permit authorizes. | Cloud: **Live**, Professional and Enterprise · Local: **Supported** |
-| **Observation** | What proves what happened: fresh evidence from the environment, attributed to the change by identity. **VERIFIED** requires an observation after the action showing the permitted state, healthy — never an assumption. | **Live** |
+| **Observation** | What proves what happened: fresh evidence from the environment, attributed to the change by identity. **VERIFIED** requires an observation after the action showing the workload rolled out and healthy, never an assumption. | **Live** |
 
 ## Advise and Auto
 
@@ -61,7 +61,7 @@ Authority is a per-environment decision with two modes. **Advise** (the default)
 | **Incident workspace** | A shared incident conversation organized around one current understanding, with an accountable owner, a decision log, an inbox and the AI participant. [Details](/investigate/incident-workspace) | **Live** (AI participant: Professional and Enterprise) |
 | **Code Graph** | A graph of your repositories' symbols and relations, built in your cluster, queried from a change record, by root-cause analysis and by MCP clients. Only the graph leaves your cluster. [Details](/investigate/code-graph) | **Live**, opt in per install |
 | **Realms** | A tenant split into production and test with separate authority | **Roadmap** |
-| **SSO/SAML; self-hosted inference for analysis and reasoning** | Planned. (An optional Edge-side NVIDIA NIM setting exists for on-cluster scan analysis only — see [AI analysis](/ai/overview).) | **Roadmap** |
+| **SSO/SAML; self-hosted inference for analysis and reasoning** | Planned. | **Roadmap** |
 | **Governed autonomous change beyond Kubernetes** | The same judgment, Permit and verification wherever a production change originates, for every actor that can act on infrastructure | **Vision** |
 
 ## What ChangeGuard AI does not do today

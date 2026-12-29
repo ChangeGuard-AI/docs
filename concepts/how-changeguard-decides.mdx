@@ -37,7 +37,7 @@ You are supposed to push back. The product is built to make that cheap:
 1. **Open the citations.** Every investigation claim links to the evidence behind it — events, rollout state, the change diff. If a citation doesn't support the claim, the claim loses.
 2. **Read the activity timeline.** The append-only record shows what was observed and decided, in order. No retroactive edits.
 3. **Re-run the pre-flight.** Verdicts are deterministic on the same inputs — if reality changed, the verdict updates and says why.
-4. **Override it.** A held change you approve ships — and the outcome is recorded. If it ships clean, that's logged as a **false positive** against the verdict; if it causes an incident, that's logged too. Your overrides are evidence, and the system's track record is computed from them — you can hold it to its record.
+4. **Override it.** A blocked change you approve ships, and the outcome is recorded. If it ships clean, that's logged as a **false positive** against the verdict; if it causes an incident, that's logged too. Your overrides are evidence, and the system's track record is computed from them — you can hold it to its record.
 
 <Note>
   That last point is the accountability loop: ChangeGuard AI keeps score on itself. Prevented incidents, false positives, and missed failures are tracked per tenant from real outcomes — not self-reported.

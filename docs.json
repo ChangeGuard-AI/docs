@@ -176,8 +176,7 @@
           {
             "group": "AI Analysis",
             "pages": [
-              "ai/overview",
-              "ai/nvidia-nim"
+              "ai/overview"
             ]
           },
           {
@@ -263,6 +262,11 @@
     }
   },
   "redirects": [
+    {
+      "source": "/ai/nvidia-nim",
+      "destination": "/ai/overview",
+      "permanent": true
+    },
     {
       "source": "/quickstart",
       "destination": "/get-started/connect-your-fleet",

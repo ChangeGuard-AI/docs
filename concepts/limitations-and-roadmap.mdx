@@ -57,7 +57,7 @@ Generally available since 7 November 2026 ([release notes](/releases/ga-engineer
 | Engineering Opinion, with Reasoning and Experience | **Live** (Professional, Enterprise) | Forms from a root-cause analysis; recommends, never executes. Reasoning and Experience require the Opinion. [Details](/intelligence/overview) |
 | Incident workspace | **Live** (every plan; the AI participant on Professional and Enterprise) | The conversation, owner, decision log and inbox on every incident. [Details](/investigate/incident-workspace) |
 | Code Graph | **Live** (every plan) | Built in your cluster by the Edge indexer; off in the chart until you set `codeGraph.enabled`. Only the graph leaves your cluster. [Details](/investigate/code-graph) |
-| AI model fallback | **Live** | Every AI capability fails over from the preferred model to a permanent, evaluated fallback (both on Amazon Bedrock) on access or availability failures, with provenance on every result. Ask ChangeGuard is not covered. [Details](/intelligence/model-availability) |
+| AI model fallback | **Live** | Root-cause analysis, opinions, assistant replies, summaries and predictions fail over from the preferred model to a permanent, evaluated fallback (both on Amazon Bedrock) on access or availability failures, with provenance on every result. [Details](/intelligence/model-availability) |
 
 ## Buying and AWS validation
 
@@ -72,9 +72,9 @@ Generally available since 7 November 2026 ([release notes](/releases/ga-engineer
 | --- | --- | --- |
 | Realms — a tenant split into production and test with separate authority | **Roadmap** | Designed; not built, not shipping. |
 | SSO / SAML for app sign-in | **Roadmap** | Not available as of this release. |
-| Self-hosted inference for analysis and reasoning | **Roadmap** | Analysis and reasoning run on Amazon Bedrock in the control plane today. A SHIP, HOLD or BLOCK verdict makes no model call. (An optional Edge-side NVIDIA NIM setting exists for on-cluster scan analysis only — see [AI analysis](/ai/overview).) |
+| Self-hosted inference for analysis and reasoning | **Roadmap** | Analysis and reasoning run on Amazon Bedrock in the control plane today. A SHIP, HOLD or BLOCK verdict makes no model call. |
 | Outcome-informed prediction | **Future** | Verdicts and outcomes are recorded so prediction can be measured against reality; no model, threshold, policy or prompt is modified by an outcome today. ChangeGuard does not "learn from every change"; Engineering Experience is retrieval of your own records, not retraining. |
-| Model fallback for Ask ChangeGuard | **Roadmap** | Ask ChangeGuard still depends on the preferred model alone; the other AI capabilities fail over. |
+| Model fallback for Ask ChangeGuard | **Roadmap** | Ask ChangeGuard, the weekly digest, the words under a verdict and patch drafting depend on the preferred model alone; the other AI capabilities fail over. |
 | Governed autonomous change beyond Kubernetes (Terraform, IAM, cloud resources, networking, databases) | **Vision** | The same judgment, Permit and verification wherever a production change originates. Not shipping. |
 
 ## Not yet supported
