@@ -83,7 +83,16 @@ POST /api/auth/refresh
 { "token": "tok_abc123..." }
 ```
 
-Returns a new token. The old token is revoked. Sessions last 8 hours and auto-refresh when less than 10 minutes remain.
+Returns a new token of the same session, good for 8 hours. A session can be renewed for 30 days after you signed in.
+
+## Sign Out
+
+```bash
+POST /api/auth/logout
+Authorization: Bearer TOKEN
+```
+
+Ends the session: every token of it is refused from then on.
 
 ## Change Password
 
