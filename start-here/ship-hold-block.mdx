@@ -10,7 +10,7 @@ Three answers. Each comes with its reasons and with the list of evidence the jud
 | Verdict | The product's own words | What earns it |
 | --- | --- | --- |
 | **SHIP** | *ChangeGuard sees no reason to hold this change.* | The evidence it had supports the change: live environment state present and fresh, no critical findings, nothing infeasible. |
-| **HOLD** | *ChangeGuard advises reviewing this change first.* | Something is missing or worth a look — most often evidence it did not have: no environment named, the environment has not reported recently (stale), or the proposed artifact has not been independently evaluated. |
+| **HOLD** | *ChangeGuard advises reviewing this change first.* | Something is missing or worth a look — most often evidence it did not have: no environment named, the environment has not reported recently (stale), or the image named in the request has not been independently evaluated. |
 | **BLOCK** | *ChangeGuard advises against this change.* | Judged against live state it would fail or break something: it exceeds a namespace's resource quota, requests more than its own limits allow, contradicts what is actually running, or carries critical findings. |
 
 Three real verdicts on a live Amazon EKS environment, in three minutes:
@@ -21,7 +21,7 @@ Three real verdicts on a live Amazon EKS environment, in three minutes:
 
 ## Missing evidence is never safe
 
-A verdict is only as good as what it could see, so every judgment lists its evidence classes and their status. A proposed artifact that has not been independently evaluated is **HOLD, never SHIP** — ChangeGuard AI will not say "ship" on evidence it does not have. When an environment has not reported recently, the judgment says so and is made on the change alone. The **Evidence** card's header — *absent evidence is never counted as safe* — is the rule, and the record keeps the evidence list forever.
+A verdict is only as good as what it could see, so every judgment lists its evidence classes and their status. An image named in the request (`image` or `image_digest`) that has not been independently evaluated is **HOLD, never SHIP** — ChangeGuard AI will not say "ship" on evidence it does not have. When an environment has not reported recently, the judgment says so and is made on the change alone. The **Evidence** card's header — *absent evidence is never counted as safe* — is the rule, and the record keeps the evidence list forever.
 
 ## The reasons are in plain terms
 
