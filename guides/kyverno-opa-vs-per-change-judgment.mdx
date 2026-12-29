@@ -134,7 +134,7 @@ ChangeGuard AI is the judgment layer. It is not a policy engine, and it sits bes
 
 You can get verdicts [on GitHub pull requests or from any CI pipeline](/gate-your-pipeline), and [before an Amazon EKS MCP agent writes to a cluster](/integrations/eks-mcp). A verdict authorizes nothing by itself. In GitHub, a BLOCK fails the check by default, and your branch rules decide whether that stops the merge.
 
-Preflight and pull-request verdicts are on every plan. Judging against a connected environment's live state needs Professional or above. Without one, the verdict tells you that evidence was missing.
+Preflight and pull-request verdicts are on every plan, and so is judging against a connected environment's live state. Without one, the verdict tells you that evidence was missing.
 
 <Columns cols={2}>
   <Card title="Run a free Preflight" icon="play" href="/start-here/first-preflight">
