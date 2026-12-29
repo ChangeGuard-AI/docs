@@ -117,6 +117,19 @@ kubectl get rolebinding -A | grep changeguard
   Confirm the ClusterRole verbs are limited to `get`, `list`, `watch`, and that no rule uses `*` for resources or verbs on your workloads.
 </Check>
 
+## See every session in your AWS audit log
+
+Each session ChangeGuard AI opens in your AWS account has a name that says what it was for. You find it in AWS CloudTrail, in the `AssumeRole` events of the roles you created, as `roleSessionName`:
+
+| Session name starts with | Followed by | What it did |
+| --- | --- | --- |
+| `cg-check-` | Your workspace's ID | Checked that a connection or a cluster still authorizes ChangeGuard AI |
+| `cg-discover-` | Your workspace's ID | Listed and described EKS clusters |
+| `cg-agents-` | Your workspace's ID | Listed AI agents in your AWS account, if you turned that on |
+| `cg-collect-` | The ID of one cluster's registration | Read one cluster you authorized |
+| `cg-verify-` | A Permit's ID | Checked the Cloud Executor's access |
+| `cg-permit-` | A Permit's ID | Applied one approved change |
+
 ## Revoke access
 
 To remove all of ChangeGuard AI's in-cluster permissions, uninstall it — the ClusterRoles, bindings, and ServiceAccounts are removed with the release:
