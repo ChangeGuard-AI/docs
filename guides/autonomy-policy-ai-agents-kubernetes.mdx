@@ -1,0 +1,158 @@
+---
+title: "When to let an AI agent fix Kubernetes without asking: a written autonomy policy"
+sidebarTitle: "Autonomy policy for agents"
+description: "How to decide where an AI agent may remediate Kubernetes on its own, write that decision down as a policy that fails closed, enforce it outside the agent, and widen it only from the record."
+keywords:
+  - "AI agent auto remediation kubernetes"
+  - "autonomous remediation guardrails"
+  - "AI agent kubernetes without approval"
+  - "human in the loop kubernetes agent"
+  - "kubernetes self-remediation policy"
+---
+
+Most teams start with one of two settings for an AI agent that can fix Kubernetes: ask a person every time, or let it act. The first turns into approval fatigue, where people click yes without reading. The second gives one bad guess the whole cluster. This guide shows a middle path: a short, written policy that says exactly where an agent may act alone, which fixes it may apply, how sure it must be, and how often. Everything outside that policy goes to a person.
+
+<Note>
+  The policy format in this guide is an example to adapt, not a standard. The Kubernetes commands follow the Kubernetes documentation on RBAC and `kubectl auth can-i`.
+</Note>
+
+## Decide per environment, not per tool
+
+Autonomy is usually granted to a tool: "the agent has write access." That is the wrong unit. The same restart that is harmless in a preview namespace can drop traffic in production. Decide per environment, and inside each environment, per namespace and per kind of fix.
+
+A useful default for every environment you have: the agent may diagnose and propose, and a person approves each change. Turning on autonomy is then a deliberate act, one environment at a time, that someone signs.
+
+## The five things an autonomy policy must say
+
+| Field | The question it answers | A narrow first value |
+| --- | --- | --- |
+| **Where** | Which namespaces may the agent change alone? | One non-critical namespace |
+| **What** | Which kinds of fix, touching which fields? | Manifest patches to replicas, resource requests and limits, probe timings |
+| **How sure** | How strong must the diagnosis be? | High confidence, with no missing evidence |
+| **How often** | How many automatic changes per hour? | 2 per hour per environment |
+| **Who decided** | Which version of the policy allowed it? | A policy id and a version number on every record |
+
+Then one rule for everything else: **outside the policy, the change waits for a person.** The agent does not retry with a slightly different change until one fits.
+
+## Make every empty field mean no
+
+The most common failure is a policy that is incomplete in a permissive direction. An empty namespace list read as "all namespaces." A missing rate cap read as "no limit." Write the policy so every missing value means nothing runs.
+
+```yaml
+# Example format: adapt to your own tooling.
+environment: staging-eu-1
+mode: auto            # "advise" is the default when this line is absent
+policy:
+  id: staging-eu-1-autonomy
+  version: 3
+  namespaces: [checkout-preview]
+  fix_types: [manifest_patch]
+  allowed_fields:
+    - spec.replicas
+    - spec.template.spec.containers[*].resources
+    - spec.template.spec.containers[*].readinessProbe
+    - spec.template.spec.containers[*].livenessProbe
+  min_confidence: high
+  max_per_hour: 2
+```
+
+The checker that reads this should refuse to act when any of `namespaces`, `fix_types`, `min_confidence` or `max_per_hour` is missing or empty, and should say so in plain words: "nothing auto-executes, the policy is incomplete." A silent no is almost as bad as a silent yes, because nobody notices the agent stopped helping.
+
+Keep some fixes out of autonomy for good. Changes to identity, RBAC, Secrets, labels that select traffic, and anything that deletes data should always need a person, whatever the policy says.
+
+## Enforce it outside the agent
+
+A policy written into the agent's prompt is advice. The agent can misread it, and the data it reads can carry instructions of its own. Enforce each field somewhere the agent cannot edit.
+
+**Where: scope the write identity with RBAC.** Give the agent's write identity a Role and RoleBinding only in the namespaces the policy allows. Even if the policy file is wrong, Kubernetes refuses the rest.
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: agent-fixer
+  namespace: checkout-preview
+rules:
+  - apiGroups: ["apps"]
+    resources: ["deployments"]
+    verbs: ["get", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: agent-fixer
+  namespace: checkout-preview
+subjects:
+  - kind: ServiceAccount
+    name: agent-fixer
+    namespace: agents
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: agent-fixer
+```
+
+Prove the denials, not just the grants:
+
+```bash
+SA=system:serviceaccount:agents:agent-fixer
+kubectl auth can-i patch deployments -n checkout-preview --as=$SA   # yes
+kubectl auth can-i patch deployments -n payments --as=$SA           # no
+kubectl auth can-i get secrets -n checkout-preview --as=$SA         # no
+kubectl auth can-i delete deployments -n checkout-preview --as=$SA  # no
+```
+
+**What: check the patch against a field allowlist** before it is sent. Compare the paths the patch touches with `allowed_fields` and refuse anything else. RBAC cannot do this for you: `patch` on a Deployment allows any field.
+
+**How often: count in a store the agent cannot reset.** A counter per environment per hour, checked and incremented in one step, is enough. When it is full, the next fix waits for a person.
+
+**How sure: define confidence from evidence, not tone.** "High" should mean the diagnosis is backed by fresh readings of the target, with no required signal missing. If the agent could not read something it needed, that is not high confidence, however fluent the explanation.
+
+## Check again at the moment of execution
+
+A policy check at proposal time is not enough. Between the proposal and the write, someone may narrow the policy, the namespace may be removed from the list, or the cap may fill. Re-check the policy right before the write, against the version that allowed it.
+
+Version the policy, and record the version on every automatic change. When the policy changes, cancel automatic approvals that have not run yet and send those changes to a person. Never let a pending change quietly carry on under a policy that no longer allows it.
+
+## Widen it from the record, not from a feeling
+
+Start with the narrow values in the table above. Then let the record decide:
+
+1. Review every automatic change weekly: what it proposed, what it changed, and whether the fix held.
+2. Look for the fixes a person approved unchanged, many times, in the same namespace. Those are candidates to move into the policy.
+3. Widen one field at a time, bump the version, and note why.
+4. Narrow it the same day if an automatic fix needed undoing. Lowering autonomy is always safe: it can only reduce what happens next.
+
+Trust built this way is something you can show an auditor or a new teammate. Trust built on "it's been fine lately" is not.
+
+## Checklist
+
+- [ ] Every environment starts with a person approving each change.
+- [ ] Autonomy is turned on per environment, by a named person.
+- [ ] The policy names namespaces, fix types, a confidence floor and an hourly cap.
+- [ ] Any empty field means nothing runs, and the tooling says so.
+- [ ] Identity, RBAC, Secrets and deletes are never automatic.
+- [ ] RBAC limits the write identity to the allowed namespaces, and `kubectl auth can-i` proves the denials.
+- [ ] A field allowlist and a rate counter are enforced outside the agent.
+- [ ] The policy is re-checked right before each write.
+- [ ] Every automatic change records the policy id and version.
+- [ ] A policy edit cancels pending automatic approvals.
+- [ ] The policy is widened only from reviewed records.
+
+## Where ChangeGuard AI fits
+
+ChangeGuard AI builds this model in. Each environment has a mode. **Advise** is the default: a signed-in person approves each exact change and confirms it with a passkey, and API keys cannot approve. **Auto** is opt-in per environment and acts only inside a complete [execution policy](/autonomy/execution-policy): namespaces, fix types, a confidence floor and an hourly cap. An empty or incomplete policy fails closed, and the product says so. Outside the policy, the change waits for a person, exactly as in Advise. See [Advise and Auto](/autonomy/autonomy-model).
+
+The policy is re-derived at the moment of execution. Editing it bumps the version and revokes every [Permit](/govern/permit) issued under the old one, so a change not yet run returns to a person. Every patch is checked against a server-side allowlist of safe operational fields, code fixes are never auto-executed, and a fix authorized by policy records the policy id and version that allowed it.
+
+Execution, including Auto, is on Professional and above. Preflight verdicts and verdicts on GitHub pull requests are free on every plan.
+
+<Columns cols={2}>
+  <Card title="Run a free Preflight" icon="play" href="/start-here/first-preflight">
+    A real verdict in about two minutes, with nothing to connect.
+  </Card>
+
+  <Card title="Watch the live demo" icon="circle-play" href="https://demo.changeguard.ai">
+    The full path, recorded against a real environment.
+  </Card>
+</Columns>
