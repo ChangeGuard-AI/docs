@@ -1,0 +1,68 @@
+---
+title: "Stop, pause and resume an agent"
+sidebarTitle: "Stop, pause, resume"
+description: "Order an AI agent to stop, pause, resume, start or restart. Your Local Executor carries the order out under a Permit, and it is done only when it is observed."
+icon: "circle-stop"
+---
+
+<Note>
+  **Status: Supported** (every paid plan), for agents that read **Enforced** in [Agent Fleet](/agents/agent-fleet). For an agent that reads **Observe only** you can [block its Permits](#block-an-agents-permits), on every plan.
+</Note>
+
+An order is one action on one agent, given by an operator or an admin, with a reason. Your own [Local Executor](/execute/local-executor) carries it out in your cluster, each step under its own single-use [Permit](/govern/permit). ChangeGuard AI shows an order as done only when it observes the result in your cluster. It never takes the agent's or the Executor's word for it.
+
+## Before you start
+
+Install the Local Executor in the agent's environment with **Let it carry out lifecycle orders for AI agents** ticked, for the namespaces your agents run in, then run **Verify execution access**. See [Lifecycle rights for AI agents](/execute/local-executor#lifecycle-rights-for-ai-agents). The agents in those namespaces that run as a Deployment or a StatefulSet then read **Enforced**.
+
+Where **Restart** is not offered, the agent's page says why. A Local Executor you installed earlier may need to be [installed again](/execute/local-executor#lifecycle-rights-for-ai-agents) before it carries one out.
+
+## The orders
+
+| Order | What it changes |
+| --- | --- |
+| **Stop** | Sets the workload's replicas to 0. Its pods are ended. |
+| **Shut down gracefully** | Sets the replicas to 0. Its pods end within their grace period. |
+| **Start** | Sets the replicas back to the count recorded when its stop was ordered. |
+| **Restart** | Replaces the pods of a Deployment with new ones, as its own rollout settings say. Done when the new pods are ready and none of the old ones is left. |
+| **Pause** | Adds a network policy that denies traffic to and from the agent's pods. Offered where the cluster enforces network policies. |
+| **Resume** | Removes that network policy. |
+| **Emergency stop** | Blocks the agent's Permits at once, then isolates the agent and sets its replicas to 0. |
+
+## Give an order
+
+<Steps>
+  <Step title="Choose the order">
+    Open the agent in **Environments → Agent Fleet**. To pause or stop several agents, select them in the list.
+  </Step>
+  <Step title="Read the change and confirm">
+    The dialog shows the exact change. Write why. An emergency stop also asks you to type the agent's name.
+  </Step>
+  <Step title="Follow it">
+    The timeline shows when the order was requested, when its Permit was issued, when it was executed and when the result was observed. An order that no Executor takes up in time ends as failed, and nothing in your cluster changed. You can cancel an order until an Executor takes it up.
+  </Step>
+</Steps>
+
+Every order stays on the agent's page, with who gave it, when, why and how it ended.
+
+<Warning>
+  Stopping an agent does not revoke its cloud credentials. Revoke them where they were issued. Starting, restarting or resuming an agent gives it no authority: its own actions still need their own Permits.
+</Warning>
+
+## Block an agent's Permits
+
+For an agent that reads **Observe only**, choose **Block this agent's Permits**, write why and type the agent's name. ChangeGuard AI revokes the agent's unused Permits and issues no new one until an admin lifts the block.
+
+A block does not stop the agent: it keeps running until you stop it where it runs. ChangeGuard AI shows you how, with the command to run in its cluster or the service to stop it in, and the identity whose rights to remove.
+
+## Stop the agents of an environment
+
+Under the list in **Agent Fleet**, an admin can choose **Emergency stop for** an environment. The dialog lists the agents before you confirm and says which ones are stopped and which ones only have their Permits blocked. You confirm by typing the environment's name, and the answer says what was done for each agent.
+
+## Lift a block
+
+After an emergency stop or a block, an admin opens the agent's page, chooses **Lift the block** and gives a reason. Nothing is given back to the agent: every later action asks for its own Permit.
+
+An emergency stop also leaves the agent isolated and at 0 replicas. To bring it back once the block is lifted, order **Resume** and, when that order has ended, **Start**.
+
+Every emergency stop and every block is also sent to your [notification channels](/platform/notifications).

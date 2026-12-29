@@ -2,7 +2,7 @@
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
   "name": "ChangeGuard AI",
-  "description": "ChangeGuard AI — the decision and control layer for infrastructure change. Know whether a production change should happen before it executes: a SHIP, HOLD or BLOCK judgment against the actual target environment, authority bound to a short-lived Permit, execution by a verified Executor, and the outcome verified against fresh evidence. Kubernetes on AWS EKS today.",
+  "description": "ChangeGuard AI — the decision and control layer for infrastructure change. Know whether a production change should happen before it executes: a SHIP, HOLD or BLOCK judgment against the actual target environment, authority bound to a short-lived Permit, execution by a verified Executor, and the outcome verified against fresh evidence. Kubernetes on Azure and AWS.",
   "colors": {
     "primary": "#4f46e5",
     "light": "#6366f1",
@@ -42,6 +42,7 @@
             "icon": "plug",
             "pages": [
               "connect/aws-account-center",
+              "connect/azure",
               "connect/connected-environments",
               "get-started/connect-your-fleet",
               "connect/fleet-edge-executor",
@@ -97,6 +98,14 @@
               "execute/cloud-executor",
               "execute/local-executor",
               "autonomy/rbac-boundaries"
+            ]
+          },
+          {
+            "group": "Agent Fleet",
+            "icon": "robot",
+            "pages": [
+              "agents/agent-fleet",
+              "agents/stop-pause-resume"
             ]
           },
           {
