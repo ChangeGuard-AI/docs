@@ -24,11 +24,11 @@ Add a safety gate to your pipeline. Before deploying, call the validate endpoint
         "user": "${{ github.actor }}",
         "source": "github-actions"
       }')
-    DECISION=$(echo $RESULT | jq -r '.decision')
-    SCORE=$(echo $RESULT | jq -r '.csc_score')
+    DECISION=$(echo "$RESULT" | jq -r '.decision')
+    SCORE=$(echo "$RESULT" | jq -r '.csc_score')
     echo "CSC Score: $SCORE — Decision: $DECISION"
-    if [ "$DECISION" = "BLOCK" ]; then
-      echo "::error::Deployment blocked — CSC score too low ($SCORE)"
+    if [ "$DECISION" != "SAFE" ]; then
+      echo "::error::Deployment stopped: $(echo "$RESULT" | jq -r '.message')"
       exit 1
     fi
 ```
@@ -57,7 +57,7 @@ spec:
                 -H "X-API-Key: $(cat /secret/api-key)" \
                 -H "Content-Type: application/json" \
                 -d '{"cluster_id":"production","resource":"argocd-sync","source":"argocd"}')
-              DECISION=$(echo $RESULT | grep -o '"decision":"[^"]*"' | cut -d'"' -f4)
-              [ "$DECISION" = "BLOCK" ] && exit 1 || exit 0
+              DECISION=$(echo "$RESULT" | grep -o '"decision":"[^"]*"' | cut -d'"' -f4)
+              [ "$DECISION" = "SAFE" ]
       restartPolicy: Never
 ```
