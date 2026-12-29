@@ -12,16 +12,16 @@ The rest of this page describes the **Edge** in-cluster half and the control pla
 
 ## Edge deployment topology
 
-The operator runs in `changeguard-system` and manages the collector (and optional scanners) in `changeguard-agent` through a CRD. Only the collector talks to the outside world.
+The operator runs in `changeguard-system` and manages the collector (and optional scanners) in `changeguard-agent` through a CRD. The collector, the operator and the Falco alert forwarder send to `api.changeguard.ai`. The AI investigator calls your model provider. The image scanners pull from the registries your images come from.
 
 ```mermaid
 flowchart TB
   subgraph cluster["Your Kubernetes cluster"]
     subgraph sys["namespace: changeguard-system"]
       op["changeguard-operator<br/>(controller)"]
-      crd["ChangeGuardAgent<br/>(custom resource)"]
     end
     subgraph agentns["namespace: changeguard-agent"]
+      crd["ChangeGuardAgent<br/>(custom resource)"]
       col["changeguard-collector<br/>(read-only)"]
       scan["security scanners<br/>(optional: CronJob / DaemonSet)"]
       sec["Secret: changeguard-credentials"]
@@ -53,7 +53,7 @@ flowchart TB
 
 ## Communication paths
 
-For evidence, exactly three network relationships exist, and all cluster-originated traffic is outbound HTTPS on 443. Execution, when you enable it, adds a fourth: the Executor's authenticated calls to your Kubernetes API, described in [The execution path](#the-execution-path).
+For evidence, all cluster-originated traffic is outbound HTTPS on 443. Execution, when you enable it, adds the Executor's authenticated calls to your Kubernetes API, described in [The execution path](#the-execution-path).
 
 ```mermaid
 flowchart LR
@@ -105,7 +105,7 @@ flowchart LR
 
 ## Where the AI runs
 
-All correlation, scoring, and AI reasoning run **in the control plane** — not in your cluster. AI analysis is powered by **Amazon Bedrock**: a preferred model, with a permanent, evaluated fallback for the operations it was evaluated for; see [Model availability](/intelligence/model-availability). The in-cluster collector does no analysis; it reads state and pushes it out. This keeps the cluster footprint tiny (one small collector pod with no persistent storage) and means model/analysis changes ship on the control-plane side without touching your cluster.
+Correlation, scoring and the engineering intelligence run **in the control plane**. The AI investigator of the default install runs in your cluster and calls your model provider. AI analysis in the control plane is powered by **Amazon Bedrock**: a preferred model, with a permanent, evaluated fallback for the operations it was evaluated for; see [Model availability](/intelligence/model-availability). The in-cluster collector does no analysis; it reads state and pushes it out. This keeps the collector small, with no persistent storage, and means model/analysis changes ship on the control-plane side without touching your cluster.
 
 ```mermaid
 flowchart TB
