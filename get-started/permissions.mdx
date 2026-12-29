@@ -86,9 +86,9 @@ helm upgrade --install changeguard changeguard/changeguard-operator \
 If — and only if — you enable execution for an environment, ChangeGuard AI gets a **separate identity** to act with. It is never the collector's or Fleet's identity, and it is deliberately narrow:
 
 - **Cloud Executor (preferred, nothing to install).** An IAM role in your account, `ChangeGuardExecutor-<environment-instance>`, with **no AWS permissions** and a trust policy admitting only ChangeGuard's Cloud Executor with your external ID; one EKS access entry mapping it to the Kubernetes group `changeguard:executor:<environment-instance>`; a ClusterRole `changeguard-executor-<environment-instance>` that only _defines_ `get`, `list` and `patch` on Deployments, StatefulSets and DaemonSets; and a RoleBinding of the same name in each namespace you chose.
-- **Local Executor (where topology or policy requires it).** The same verbs, through a per-environment ServiceAccount `changeguard-local-executor-<environment-instance>`, bound only in the namespaces you chose.
-- Neither grants `delete`, `create`, `update`, `pods/exec`, Secrets, RBAC writes, impersonation, node access, wildcards or cluster-admin — and **Verify execution access** proves each of those denials before the environment is execution-ready, and again every 12 hours.
-- Holding the identity is still not authority: nothing is written without a consumed, single-use [Permit](/govern/permit) for exactly one approved change.
+- **Local Executor (where topology or policy requires it).** The same verbs, through a per-environment ServiceAccount `changeguard-local-executor-<environment-instance>`, bound only in the namespaces you chose. If you install it with the [lifecycle rights](/execute/local-executor#lifecycle-rights-for-ai-agents), it can also scale and isolate workloads there for an order to an AI agent.
+- Neither grants `delete`, `create` or `update` on workloads, `pods/exec`, Secrets, RBAC writes, impersonation, node access, wildcards or cluster-admin — and **Verify execution access** proves each of those denials before the environment is execution-ready, and again every 12 hours.
+- Holding the identity is still not authority: nothing is written without a consumed, single-use [Permit](/govern/permit) for exactly one change.
 
 <Warning>
   Enabling execution approves nothing. In **Advise** (the default) a signed-in operator approves each change; in **Auto** an explicit policy does, inside its bounds. Until you apply the generated grant, neither mode has anything to act with. See [Execution authority and least privilege](/autonomy/rbac-boundaries).
@@ -107,8 +107,9 @@ kubectl describe clusterrole changeguard-agent
 kubectl get clusterrolebinding -o wide | grep changeguard
 
 # The Executor's grant (only present if you enabled execution for an environment):
-# a ClusterRole that only defines get/list/patch on workloads, bound per namespace
-kubectl get clusterrole | grep changeguard-executor
+# a ClusterRole that only defines get/list/patch on workloads, bound per namespace,
+# and one ending in -lifecycle if you installed the lifecycle rights
+kubectl get clusterrole | grep -E 'changeguard-(local-)?executor'
 kubectl get rolebinding -A | grep changeguard
 ```
 

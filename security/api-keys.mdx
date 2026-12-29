@@ -42,6 +42,12 @@ curl -X POST https://api.changeguard.ai/api/keys \
   Follow the principle of least privilege. Use `agent` scope for agents and `cicd` scope for pipeline integrations. Reserve `full` scope for admin tooling only.
 </Tip>
 
+## Keys from an install command
+
+The key in an environment's install command, for the Edge collector or a [Local Executor](/execute/local-executor), acts for that environment only. A request that names another environment is answered `403` with the reason `key_environment_mismatch`. To connect another environment, use its own install command.
+
+A key you create in **Settings → API Keys** is not tied to an environment.
+
 ## How Authentication Works
 
 1. The agent or CI tool sends the `X-API-Key` header with every request
@@ -49,6 +55,7 @@ curl -X POST https://api.changeguard.ai/api/keys \
 3. The full key is verified against the bcrypt hash stored in the database
 4. The tenant context is derived from the key — agents don't need to know their tenant ID
 5. The key's scope is checked against the endpoint's required scope
+6. A key from an environment's install command is refused for any other environment
 
 ## Revoking Keys
 

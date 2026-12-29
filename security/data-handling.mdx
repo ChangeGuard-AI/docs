@@ -14,7 +14,7 @@ Connections to ChangeGuard AI are encrypted with TLS 1.3. Inside ChangeGuard AI'
 - **Cloudflare → application:** requests travel through a Cloudflare Tunnel, which requires a post-quantum key agreement, and then to the application over TLS 1.3 with a hybrid ML-KEM key exchange only. Cloudflare terminates TLS, so it can read a request before it passes it on, as any edge or load balancer can. The `changeguard` CLI can seal its requests so that they stay encrypted through the edge; see [Post-quantum cryptography](/security/post-quantum-cryptography#sealed-cli-requests).
 - **Between services in the cluster:** mutual TLS 1.3 with a hybrid ML-KEM key exchange only. Each service accepts only the callers it names, and Kubernetes network policies close the plain HTTP ports between pods.
 - **Backend → Database:** TLS 1.3 with a hybrid ML-KEM key exchange only. The backend verifies the server's certificate and name (`sslmode=verify-full`), and the database refuses a connection without TLS.
-- **ChangeGuard AI → AWS, your AWS account and other services:** outbound connections leave through a gateway that allows only named destinations and requires TLS 1.3 with a hybrid ML-KEM key exchange. GitHub does not offer one and is the one named exception.
+- **ChangeGuard AI → AWS, your AWS account and other services:** outbound connections leave through a gateway that allows only named destinations and requires TLS 1.3 with a hybrid ML-KEM key exchange. GitHub, and Microsoft's sign-in and Azure management services, do not offer one and are the named exceptions.
 
 ### At Rest
 
@@ -43,6 +43,8 @@ ChangeGuard AI follows a principle of data minimization — it collects only wha
 - **Metadata only:** Resource names, status, counts, and configurations — not data contents
 - **Secret values are not sent:** With its Secret inventory turned on, the Edge collector reads Kubernetes Secrets and loads them into memory when it takes a snapshot. It keeps only each Secret's name, namespace, type and number of keys. Secret values and ConfigMap data are not stored or sent to ChangeGuard AI. See [Permissions & RBAC](/get-started/permissions)
 - **No application data:** Persistent volume contents and network payloads are never read, and source code is never sent to ChangeGuard AI. With the optional [Code Graph](/investigate/code-graph), an indexer you run in your own cluster reads the repositories you list and ships only the derived graph (symbol names, file paths, relations and the commit SHA); the source and the clone credential stay in your cluster
+- **AI agents by name:** [Agent Fleet](/agents/agent-fleet) keeps the names that mark an agent, such as its image, its settings, its owner labels and its identity, never the value of a setting
+- **Azure connection:** [Connect Azure](/connect/azure) keeps your tenant id, the object id of the account that signed in, the subscriptions it can see, the ones you chose and the clusters found in them. It keeps no Microsoft token and no password
 - **Configurable logging:** Pod log collection is off by default and only enabled when you choose to turn it on
 
 <Tip>

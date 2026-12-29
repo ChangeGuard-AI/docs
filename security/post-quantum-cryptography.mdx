@@ -106,7 +106,7 @@ grep -v '^-----' release-signing-mldsa.pub | base64 -d | sha256sum
 - **Clients without ML-KEM.** They connect with a classical key exchange, as described above.
 - **TLS certificates.** The certificates that prove you reached ChangeGuard AI, and the ones its services present to each other, carry classical signatures. Public certificate authorities do not issue post-quantum certificates yet. The hybrid key exchange protects recorded traffic; a server's identity is still proven with a classical signature.
 - **Cloudflare can read requests.** TLS ends at Cloudflare, which passes requests on through the tunnel. A request is encrypted on every hop, but it is not encrypted from your browser all the way to the application. Sealed CLI requests are the exception.
-- **GitHub.** GitHub's API and its Actions identity service do not offer a hybrid key exchange, so ChangeGuard AI's calls to them use a classical one.
+- **GitHub and Microsoft.** GitHub's API and its Actions identity service, and Microsoft's sign-in and Azure management services, do not offer a hybrid key exchange, so ChangeGuard AI's calls to them use a classical one.
 - **Services ChangeGuard AI does not run.** The control plane of ChangeGuard AI's own Kubernetes cluster, the container registry and the cloud providers' management interfaces use the key exchange their vendors offer. For the cluster's control plane that was classical when measured in December 2026.
 - **Identity tokens from other issuers.** GitHub App and GitHub Actions tokens, and the workload identity tokens ChangeGuard AI's services present to AWS, are signed with RS256. Their issuers choose the algorithm.
 - **Passkeys.** Registration asks for an ML-DSA passkey first, but few authenticators offer one, so most passkeys are classical.
@@ -119,7 +119,7 @@ Symmetric encryption is not broken by the same attack. Content at rest is encryp
 
 - ChangeGuard AI uses NIST-standardized algorithms through AWS KMS, Cloudflare, OpenSSL and the Go standard library.
 - This is not a FIPS 140 validation of ChangeGuard AI, and it is not a certification.
-- ChangeGuard AI makes no blanket claim about quantum computers. The lists above say what is covered and what is not, as of 21 December 2026.
+- ChangeGuard AI makes no blanket claim about quantum computers. The lists above say what is covered and what is not, as of 28 December 2026.
 
 ## Related
 

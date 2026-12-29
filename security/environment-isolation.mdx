@@ -20,6 +20,7 @@ Reading and acting are separate identities, and acting is identified **per envir
 | ClusterRole (defines the verbs) | `changeguard-executor-<instance>` — `get`/`list`/`patch` on workloads only |
 | RoleBindings (grant the verbs) | same name, one per namespace you chose |
 | Local Executor | `changeguard-local-executor-<instance>`: its namespace, ServiceAccount, Secret and Deployment |
+| Local Executor's [lifecycle rights](/execute/local-executor#lifecycle-rights-for-ai-agents) (optional) | `changeguard-local-executor-<instance>-lifecycle`: a ClusterRole, its RoleBindings and an admission policy |
 
 Because the names depend only on (tenant, environment), two environments on one physical cluster — even two tenants in one AWS account — never share a role ARN, an access entry or a write-authority group. The invariant enforced at Permit issuance and again at consume:
 
@@ -29,6 +30,7 @@ Because the names depend only on (tenant, environment), two environments on one 
 - A role in another tenant or another account with a matching name is refused; binding is server-side, by registration on an STS-verified connection, never by name.
 - A Permit signs the cluster's identity, endpoint and certificate authority; a swapped endpoint never reaches AWS.
 - A Local Executor install for one environment never touches another environment's objects, and `kubectl delete -f` of its manifest removes only its own.
+- A key from an environment's install command acts for that environment only. See [Keys from an install command](/security/api-keys#keys-from-an-install-command).
 - An execution role not bound to an environment authorizes nothing and fails closed until the environment registers its own.
 
 ## Environment-scoped AWS identity
@@ -37,7 +39,7 @@ One execution role per environment, in your account, with no AWS permissions. It
 
 ## Environment-scoped Kubernetes identity
 
-The access entry maps the execution role to the environment's group with no access policy attached; authority comes only from the RoleBindings you applied in the namespaces you chose. `kube-*` namespaces are never granted. **Verify execution access** proves, per environment, that the identity holds exactly the required verbs in exactly those namespaces and is denied everything else — delete, create, exec, Secrets, impersonation, RBAC writes, nodes, wildcards, cluster-admin.
+The access entry maps the execution role to the environment's group with no access policy attached; authority comes only from the RoleBindings you applied in the namespaces you chose. `kube-*` namespaces are never granted. **Verify execution access** proves, per environment, that the identity holds exactly the required verbs in exactly those namespaces and is denied everything else — deleting or creating workloads, exec, Secrets, impersonation, RBAC writes, nodes, wildcards, cluster-admin.
 
 ## Environments on shared clusters
 
