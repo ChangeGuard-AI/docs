@@ -62,6 +62,18 @@ All responses are JSON. Errors return:
 }
 ```
 
+Some errors also carry a `code` and a `reason` your client can act on. For example, a [key from an install command](/security/api-keys#keys-from-an-install-command) that is used for another environment is answered `403`:
+
+```json
+{
+  "error": "this API key was issued for the environment production and acts for that environment only",
+  "code": "forbidden",
+  "reason": "key_environment_mismatch",
+  "key_environment": "production",
+  "hint": "use the key that was issued for the environment this request names: its install command creates one"
+}
+```
+
 ## Rate Limits
 
 Requests are limited at several layers. A request over a limit is answered `429 Too Many Requests`.
