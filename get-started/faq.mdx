@@ -49,11 +49,11 @@ Short answers to the questions customers actually hit, each linking to the full 
   </Accordion>
 
   <Accordion title="Can we install air-gapped or from our own registry?">
-    Yes — mirror the images and repoint every one of them with `--set global.imageRegistry=<your-registry>`. The registry list is on [Before you install](/get-started/before-you-install).
+    Yes: mirror the images, point the install at your registry with `--set global.imageRegistry=<your-registry>` and turn the AI investigator off with `--set agent.ai.mode=disabled`. The registry list is on [Before you install](/get-started/before-you-install).
   </Accordion>
 
   <Accordion title="Does anything run privileged?">
-    One component: the **Falco DaemonSet** (runtime syscall detection), on by default with security scanning. Everything else runs unprivileged. What it mounts, why, and how to disable it: [Permissions & RBAC](/get-started/permissions#security-scanners-optional-on-by-default).
+    The **Falco DaemonSet** (runtime syscall detection), on by default with security scanning, runs privileged, and KubeBench shares the node's process namespace (`hostPID: true`). Everything else runs unprivileged. What it mounts, why, and how to disable it: [Permissions & RBAC](/get-started/permissions#security-scanners-optional-on-by-default).
   </Accordion>
 
   <Accordion title="How do I uninstall completely?">
@@ -81,7 +81,7 @@ Short answers to the questions customers actually hit, each linking to the full 
   </Accordion>
 
   <Accordion title="How do I rotate an API key safely?">
-    Create the new key in-app, update the `changeguard-credentials` Secret, restart the collector, then revoke the old key — steps on [Operations](/operations/overview#api-key-handling).
+    Create the new key in-app, put it in the cluster, then revoke the old key. The steps are on [Operations](/operations/overview#api-key-handling).
   </Accordion>
 
   <Accordion title="Can ChangeGuard AI stop an AI agent?">
@@ -101,7 +101,7 @@ Short answers to the questions customers actually hit, each linking to the full 
 
 The two canonical fix tables:
 
-- **Install and first connection** — [Connect your first cluster](/get-started/connect-first-cluster#if-a-step-didnt-produce-the-result-shown): repeated `401`s, egress timeouts, an environment never reaching **Ready** in Connected environments, operator `CrashLoopBackOff`.
+- **Install and first connection** — [Connect your first cluster](/get-started/connect-first-cluster#if-a-step-didnt-produce-the-result-shown): repeated `AUTH FAILED`, egress timeouts, an environment never reaching **Ready** in Connected environments, operator `CrashLoopBackOff`.
 - **Day-2 operations** — [Operations handbook](/operations/overview#troubleshooting-quick-reference): collector crash loops, stale clusters, missing features, version skew.
 
 Still stuck? [support@changeguard.ai](mailto:support@changeguard.ai) — include the collector logs (`kubectl logs -n changeguard-agent deploy/changeguard-collector --tail=50`); they contain no secrets.

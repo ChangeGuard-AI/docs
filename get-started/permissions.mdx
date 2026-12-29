@@ -13,7 +13,7 @@ This page states ChangeGuard AI's cluster permissions plainly, including the par
 
 - ChangeGuard AI does **not** request `cluster-admin`.
 - ChangeGuard AI does **not** use wildcard (`*`) RBAC rules.
-- The operator and collector **read** cluster resources. To correlate changes and score posture, that read is **cluster-wide** and **includes RBAC objects** (read-only). By default the only Secret they read is the one holding the API key.
+- The collector and the AI investigator **read** cluster resources. To correlate changes and score posture, that read is **cluster-wide** and **includes RBAC objects** (read-only). By default the only Secret they read is the one holding the API key.
 - ChangeGuard AI's evidence identities **write nothing** to your workloads. Writes happen only through a separately enabled **Executor** identity — per environment, in the namespaces you grant, and only with a consumed [Permit](/govern/permit). See [Execution permissions](#execution-permissions-opt-in-per-environment) below.
 
 <Warning>
@@ -38,7 +38,11 @@ The collector needs a fleet-wide picture of state and change. Its ClusterRole gr
 
 ## What the operator does
 
-The operator manages ChangeGuard AI's own components (the collector and optional scanners) through the `changeguardagents.changeguard.ai` CRD.
+The operator manages ChangeGuard AI's own components (the collector, the AI investigator and optional scanners) through the `changeguardagents.changeguard.ai` CRD. Across the cluster it reads Pods and its own resources.
+
+## What the AI investigator reads
+
+The AI investigator (ClusterRole `changeguard-holmesgpt`) reads workloads, ConfigMaps, events, RBAC objects and metrics, read-only, and no Secrets.
 
 ## What ChangeGuard AI does not do (by default)
 
@@ -66,19 +70,22 @@ The default install (`agent.security.enabled=true`) runs a suite of security sca
 
 | Scanner | Runs as | Privilege |
 | --- | --- | --- |
-| **Falco** (runtime threat detection) | DaemonSet on **every node** | **Privileged** — `securityContext.privileged: true`; host-mounts `/proc`, `/dev`, `/boot`, `/lib/modules`, `/usr`, `/etc`, `/var/run` |
-| KubeBench, Grype, Pluto, Syft | Scheduled Jobs in `changeguard-agent` | Unprivileged; read images/manifests and report findings |
+| **Falco** (runtime threat detection) | DaemonSet on your **Linux nodes** | **Privileged** (`securityContext.privileged: true`), on the host network; mounts `/proc`, `/etc`, `/dev`, `/sys/kernel/tracing`, `/var/run` and `/run/containerd`; with `driver: module` also `/boot`, `/lib/modules` and `/usr` |
+| KubeBench | Scheduled Job in `changeguard-agent` | Shares the node's process namespace (`hostPID: true`) |
+| Grype, Pluto, Syft | Scheduled Jobs in `changeguard-agent` | Unprivileged; read images/manifests and report findings |
 
 Falco requires kernel-level access because eBPF syscall monitoring inherently does — the same privilege model Falco uses upstream. It is called out here so it is never a surprise in a security review. If your posture does not allow a privileged DaemonSet, disable it without affecting the collector or the other scanners:
 
 ```bash
 # Disable only Falco
 helm upgrade changeguard changeguard/changeguard-operator \
-  -n changeguard-system --reuse-values --set agent.security.falco.enabled=false
+  -n changeguard-system --reset-then-reuse-values --set agent.security.falco.enabled=false
 
 # Or install with no scanners at all (collector only)
 helm upgrade --install changeguard changeguard/changeguard-operator \
-  -n changeguard-system --set agent.security.enabled=false
+  -n changeguard-system --create-namespace \
+  --set agent.clusterName=<YOUR_CLUSTER_NAME> \
+  --set agent.security.enabled=false
 ```
 
 ## Execution permissions (opt-in, per environment)
