@@ -49,7 +49,6 @@ Authority is a per-environment decision with two modes. **Advise** (the default)
 | **GitHub pull-request verdicts** | A verdict on every pull request with a short-lived OIDC identity; the outcome after deploy joined back to it. BLOCK fails the check; HOLD never does | **Live** |
 | **CI/CD and agent judgment** | One call from any pipeline or coding agent; the shipped templates fail the job on BLOCK by default and can run purely advisory | **Live** |
 | **AWS Account Center** | Which AWS accounts ChangeGuard is connected to and whether each connection is healthy: verify, discover, repair, reauthorize | **Live** |
-| **Azure connection** | Your Microsoft Entra tenant, the subscriptions you choose and the AKS clusters found in them. [Details](/connect/azure) | **Supported** |
 | **Connected Environments** | Every environment, its evidence source, judgment readiness, execution readiness, latest Permit and mode; connect, authorize, verify, repair, retire | **Live** |
 | **Change record and history** | One permanent, shareable record per change: verdict, authority, Permit, attempt, outcome. Append-only. Repo-scoped retrieval of retained CI verdicts | **Live** |
 | **Incidents and remediation** | Failing workloads attributed to the change that shipped them; a proposed fix with the exact patch; execution under a Permit; verification; one compensating action; escalation | **Live** (execution: paid plans) |

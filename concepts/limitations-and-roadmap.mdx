@@ -19,7 +19,6 @@ Expectations you can plan around, in one place, using the same claim classes as 
 | Verification against fresh evidence; one compensating action; escalation | **Live** (paid plans) | No observation, no VERIFIED. |
 | AWS Account Center | **Live** | Connect, verify, discover, repair, reauthorize. [Details](/connect/aws-account-center) |
 | Connected Environments | **Live** | Status, evidence source, judgment readiness, execution readiness, latest Permit, mode. [Details](/connect/connected-environments) |
-| Azure connection | **Supported** | Connect a Microsoft Entra tenant, choose the subscriptions, find the AKS clusters. [Details](/connect/azure) |
 | Agent Fleet | **Live** | The AI agents in your workspace, each **Enforced** or **Observe only**. [Details](/agents/agent-fleet) |
 | Orders to AI agents | **Supported** (paid plans) | Stop, start, restart, pause, resume and emergency stop, carried out by your own Local Executor under a Permit. [Details](/agents/stop-pause-resume) |
 | Change record and history; repo-scoped retrieval of retained CI verdicts | **Live** | Append-only; outcomes attached by identity, never by recency. |
@@ -41,7 +40,7 @@ Expectations you can plan around, in one place, using the same claim classes as 
 
 | Capability | Status | Notes |
 | --- | --- | --- |
-| Hybrid post-quantum key exchange (ML-KEM) | **Live** | Required on every network hop inside the platform, on the database link and on outbound connections, GitHub and Microsoft excepted. At the edge it is used with every client that offers it; a client that does not still connects, with a classical key exchange. [Details](/security/post-quantum-cryptography) |
+| Hybrid post-quantum key exchange (ML-KEM) | **Live** | Required on every network hop inside the platform, on the database link and on outbound connections, GitHub excepted. At the edge it is used with every client that offers it; a client that does not still connects, with a classical key exchange. [Details](/security/post-quantum-cryptography) |
 | Customer content encrypted before storage | **Live** | AES-256-GCM in the backend, with keys the database never holds. Fields the database filters or sorts on stay readable. [Details](/security/data-handling#at-rest) |
 | Tamper-evident audit record | **Live** | Hash-chained audit records, with checkpoints signed in AWS KMS and kept under S3 Object Lock. [Details](/security/compliance#audit-trail) |
 | Signed downloads | **Live** | The current installers, CLI, chart and images carry an ML-DSA-65 signed statement, which the installers check. [Details](/security/post-quantum-cryptography#check-it-yourself) |

@@ -19,7 +19,7 @@ Open **Environments → Agent Fleet**.
 | --- | --- |
 | **Connected clusters**, on EKS, AKS or any other Kubernetes | Workloads that run an agent framework or an MCP server, that have both a model provider's settings and a cloud identity, or that carry your label |
 | **Calls to ChangeGuard AI** | Agents that ask for a [judgment](/gate-your-pipeline) through an MCP server or the [EKS MCP companion](/integrations/eks-mcp), or that say in the request that they are an agent |
-| **Cloud accounts**, when an admin [turns the listing on](#list-the-agents-of-a-cloud-account) | In AWS, Amazon Bedrock agents and Amazon Bedrock AgentCore runtimes. In Azure, Azure OpenAI accounts, Foundry accounts and Foundry projects, where agents can run |
+| **Cloud accounts**, when an admin [turns the listing on](#list-the-agents-of-a-cloud-account) | In AWS, Amazon Bedrock agents and Amazon Bedrock AgentCore runtimes. |
 
 To find agents in a cluster, ChangeGuard AI looks at images, commands, labels, service accounts and the names of settings, never at the value of a setting. If the [Edge collector](/get-started/install) reads the cluster, use chart 5.3.16 or later.
 
@@ -77,21 +77,6 @@ The listing is off until an admin of your workspace turns it on for a connected 
     ```
 
     The last call lists the agents. Run it again to bring the records up to date.
-  </Accordion>
-
-  <Accordion title="Azure">
-    For a tenant connected with [Connect Azure](/connect/azure). The first call returns the connection's `connection_id`, the read-only role **ChangeGuard AI agent services reader** and the command that assigns it. Once the listing is on, each discovery brings the records up to date.
-
-    ```bash
-    curl https://api.changeguard.ai/api/agent-fleet/cloud/azure \
-      -H "Authorization: Bearer YOUR_SESSION_TOKEN"
-
-    # Turn the listing on
-    curl -X POST https://api.changeguard.ai/api/agent-fleet/cloud/azure/opt-in \
-      -H "Authorization: Bearer YOUR_SESSION_TOKEN" \
-      -H "Content-Type: application/json" \
-      -d '{"connection_id": "CONNECTION_ID", "enabled": true}'
-    ```
   </Accordion>
 </AccordionGroup>
 
