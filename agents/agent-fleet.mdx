@@ -1,0 +1,91 @@
+---
+title: "Agent Fleet"
+sidebarTitle: "Agent Fleet"
+description: "See the AI agents in your workspace: where each one runs, why it is listed, who owns it, and whether ChangeGuard AI can stop it or only observe it."
+icon: "robot"
+---
+
+<Note>
+  **Status: Live** (every plan). Giving an [order](/agents/stop-pause-resume) to an agent needs a Local Executor, which is part of every paid plan.
+</Note>
+
+Agent Fleet lists the AI agents ChangeGuard AI finds in your workspace. For each one it shows where it runs, why it is listed, who owns it, and what ChangeGuard AI can do about it.
+
+Open **Environments → Agent Fleet**.
+
+## Where agents are found
+
+| Where | What is listed |
+| --- | --- |
+| **Connected clusters**, on EKS, AKS or any other Kubernetes | Workloads that run an agent framework or an MCP server, that have both a model provider's settings and a cloud identity, or that carry your label |
+| **Calls to ChangeGuard AI** | Agents that ask for a [judgment](/gate-your-pipeline) through an MCP server or the [EKS MCP companion](/integrations/eks-mcp), or that say in the request that they are an agent |
+| **Cloud accounts**, when an admin [turns the listing on](#list-the-agents-of-a-cloud-account) | In AWS, Amazon Bedrock agents and Amazon Bedrock AgentCore runtimes. |
+
+To find agents in a cluster, ChangeGuard AI looks at images, commands, labels, service accounts and the names of settings, never at the value of a setting. If the [Edge collector](/get-started/install) reads the cluster, use chart 5.3.16 or later.
+
+To mark a workload as an agent yourself, put this label on its pods:
+
+```yaml
+metadata:
+  labels:
+    changeguard.ai/agent: "true"
+```
+
+## What a record shows
+
+- **Place:** the cluster, namespace and workload, the cloud account and service, or the channel the agent calls through.
+- **Why it is listed:** every signal that put it on the list, with when it was first and last seen.
+- **Confidence:** High, Medium or Low, from those signals.
+- **Owner:** the `owner`, `team` or `changeguard.ai/owner` label on its pods.
+- **Identity:** the service account, cloud identity or API key the agent uses.
+- **Control level:** what ChangeGuard AI can do about it.
+
+An operator or an admin can confirm that a record is an agent, or dismiss it. A dismissed record leaves the list and gets no order.
+
+## Enforced or Observe only
+
+| Control level | What it means |
+| --- | --- |
+| **Enforced** | ChangeGuard AI can stop this agent without the agent's cooperation. It runs as a Deployment or a StatefulSet, and a [Local Executor with the lifecycle rights](/execute/local-executor#lifecycle-rights-for-ai-agents) is ready in its namespace. |
+| **Observe only** | ChangeGuard AI cannot stop, pause or start this agent. For a workload in a cluster, the record says why. You can still [block its Permits](/agents/stop-pause-resume#block-an-agents-permits). |
+
+An agent of a cloud service, and an agent known only by its calls, is always Observe only.
+
+## List the agents of a cloud account
+
+The listing is off until an admin of your workspace turns it on for a connected account. It reads only, with rights you grant separately. Turning it off stops the listing; the records already made stay. The calls below use the session token that [Login](/api-reference/authentication#login) returns.
+
+<AccordionGroup>
+  <Accordion title="AWS">
+    For an account connected in [AWS Account Center](/connect/aws-account-center). The first call returns each connection's `connection_id`, the read-only policy `changeguard-agent-listing-read` and the command that attaches it to your role. Save the policy as `agent-listing-policy.json` and run the command.
+
+    ```bash
+    curl https://api.changeguard.ai/api/agent-fleet/cloud/aws \
+      -H "Authorization: Bearer YOUR_SESSION_TOKEN"
+
+    # Turn the listing on for one connection
+    curl -X POST https://api.changeguard.ai/api/agent-fleet/cloud/aws/opt-in \
+      -H "Authorization: Bearer YOUR_SESSION_TOKEN" \
+      -H "Content-Type: application/json" \
+      -d '{"connection_id": "CONNECTION_ID", "enabled": true}'
+
+    # List its agents now
+    curl -X POST https://api.changeguard.ai/api/agent-fleet/cloud/aws/list \
+      -H "Authorization: Bearer YOUR_SESSION_TOKEN" \
+      -H "Content-Type: application/json" \
+      -d '{"connection_id": "CONNECTION_ID"}'
+    ```
+
+    The last call lists the agents. Run it again to bring the records up to date.
+  </Accordion>
+</AccordionGroup>
+
+<CardGroup cols={2}>
+  <Card title="Stop, pause and resume an agent" icon="circle-stop" href="/agents/stop-pause-resume">
+    Give an order, block an agent's Permits, or stop the agents of an environment.
+  </Card>
+
+  <Card title="Local Executor" icon="server" href="/execute/local-executor">
+    What carries an order out, inside your cluster.
+  </Card>
+</CardGroup>

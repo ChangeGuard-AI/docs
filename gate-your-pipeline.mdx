@@ -20,6 +20,7 @@ on:
 permissions:
   contents: read
   id-token: write   # only permits asking GitHub for the identity token
+  checks: write     # posts the verdict as a check
 
 jobs:
   changeguard:
@@ -29,7 +30,7 @@ jobs:
 What the Action does on every pull request:
 
 1. Reads the manifests the pull request changed.
-2. Sends them to ChangeGuard AI with GitHub's identity token. ChangeGuard AI verifies the token, looks the repository up among the connections _you_ created, and judges the change against the environment bound to that connection — never one the workflow could name.
+2. Sends them to ChangeGuard AI with GitHub's identity token. ChangeGuard AI verifies the token, looks the repository up among the connections _you_ created, and judges the change against the environment bound to that connection.
 3. Writes the verdict and reasons to the run summary and the pull-request check. **BLOCK fails the check; HOLD never does.**
 
 To run purely advisory while you build confidence:
@@ -42,7 +43,7 @@ jobs:
       enforce_block: false   # the verdict is still recorded
 ```
 
-If you turned on _…and what happened after each deploy_ when connecting the repository, the workflow also runs your deploy — **on a SHIP and only a SHIP** — and reports the outcome back to the same Change record, with nothing to add to the file. HOLD does not deploy: it means ChangeGuard could not establish that the change is safe, and treating "not forbidden" as "permitted" is the wrong default for the one step that touches production. Whether a failed check stops a merge is your branch-protection rule.
+If you turned on _…and what happened after each deploy_ when connecting the repository, the workflow also runs your deploy — **on a SHIP and only a SHIP** — and reports the outcome back to the same Change record. Copy the file again after you turn it on, and replace its one marked line with your deploy command. HOLD does not deploy: it means ChangeGuard AI could not establish that the change is safe, and treating "not forbidden" as "permitted" is the wrong default for the one step that touches production. Whether a failed check stops a merge is your branch-protection rule.
 
 ## Any other pipeline — one API call
 
@@ -72,16 +73,16 @@ changeguard-check:
       test "$VERDICT" = "SHIP"          # only a SHIP deploys — see below for why HOLD does not
 ```
 
-The response carries `verdict`, `csc`, `reasons` (plain language), `environment_evidence` (`present` or `absent`), `environment_state` (`fresh`, `stale`, `unknown`, `unnamed`), and `verdict_id` / `change_id` — the identity you use to report the outcome. The full schema is in the [OpenAPI spec](https://api.changeguard.ai/api/openapi-judgment.yaml).
+The response carries `verdict`, `csc`, `reasons` (plain language), `environment_evidence` (`present` or `absent`), `environment_state` (`fresh`, `stale`, `unknown`, `unnamed`, `held`), and `verdict_id` / `change_id` — the identity you use to report the outcome. The full schema is in the [OpenAPI spec](https://api.changeguard.ai/api/openapi-judgment.yaml).
 
 <Note>
-  The request body, manifest included, can be at most 8 KB today. A larger request is refused with `413` before it is judged. See [Request size](/api-reference/overview#request-size).
+  The request body, manifest included, can be at most 1 MB. A larger request is refused with `413` before it is judged. See [Request size](/api-reference/overview#request-size).
 </Note>
 
 ## The verdicts
 
 - **SHIP** — verified against current evidence; nothing critical stands in its way.
-- **HOLD** — review first, and **do not deploy**. Most often ChangeGuard AI is missing evidence and says which: no environment named, the environment has not reported recently (stale), or the proposed artifact has not been independently evaluated. Missing evidence is never treated as safe, which is exactly why a HOLD must not reach production on the grounds that it was not a BLOCK.
+- **HOLD** — review first, and **do not deploy**. Most often ChangeGuard AI is missing evidence and says which: no environment named, the environment has not reported recently (stale), or the image named in the request (`image` or `image_digest`) has not been independently evaluated. Missing evidence is never treated as safe, which is exactly why a HOLD must not reach production on the grounds that it was not a BLOCK.
 - **BLOCK** — verified, and something critical is affirmatively wrong: it exceeds a namespace quota, requests more than its own limits allow, contradicts the workload's live state, or carries critical findings.
 
 ## Close the loop
@@ -106,7 +107,7 @@ Run the judgment where the manifest lives: in the pipeline that produces the com
 </Note>
 
 <Note>
-  Existing integrations built on the older `/api/validate` endpoint keep working — see the [validate reference](/api-reference/validate). That endpoint is advisory-shaped (`SAFE`/`WARN`) and never returns `BLOCK`; new pipelines should use `/api/cicd/preflight` as shown here, and GitHub repositories should use the Action.
+  Existing integrations built on the older `/api/validate` endpoint keep working — see the [validate reference](/api-reference/validate). That endpoint is advisory-shaped (`SAFE`/`WARN`); new pipelines should use `/api/cicd/preflight` as shown here, and GitHub repositories should use the Action.
 </Note>
 
 ## What your team sees

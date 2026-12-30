@@ -21,9 +21,10 @@ Enable Flux discovery on the `ChangeGuardAgent` resource:
 
 ```yaml
 spec:
-  gitops:
-    flux:
-      enabled: true
+  watchers:
+    gitops:
+      flux:
+        enabled: true
 ```
 
-Or set `gitops.flux.enabled=true` via [Helm](/operator/helm-chart). When enabled, the collector reads Kustomizations, HelmReleases, and Sources directly and posts a GitOps snapshot that persists across backend restarts and replicas.
+Or set `agent.watchers.gitops.flux.enabled=true` via [Helm](/operator/helm-chart). When enabled, the collector reads Kustomizations, HelmReleases, and Sources directly and posts a GitOps snapshot that persists across backend restarts and replicas.

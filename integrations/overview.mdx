@@ -19,7 +19,7 @@ The AWS connection is how ChangeGuard AI reaches EKS environments: one discovery
 | **Writes** | Nothing, by default. With execution enabled for an environment, exactly one permitted patch per [Permit](/govern/permit), to workloads in the namespaces you chose, through a per-environment role with **no AWS permissions**. |
 | **Permissions** | Roles you create from generated trust material, assumed with a ChangeGuard-issued external ID and short-lived sessions. No long-lived keys. |
 | **Effort** | Low. Guided in **Environments → AWS Account Center** and **Add environment → AWS / EKS**; verify, repair and reauthorize from the same place. |
-| **Support level** | **Live** (AWS Account Center, Connected Environments) · **Live-proven** (Cloud Executor). |
+| **Support level** | **Live** (AWS Account Center, Connected Environments; the Cloud Executor on Professional and Enterprise). |
 
 Details: [AWS Account Center](/connect/aws-account-center) · [Connected Environments](/connect/connected-environments) · [Cloud Executor](/execute/cloud-executor).
 
@@ -45,7 +45,7 @@ The primary integration. A GitHub App plus one short workflow file judges the ma
 | **Reads** | The manifests a pull request changed (read by the workflow, in your repository). |
 | **Writes** | The verdict as a pull-request check and run summary; the outcome after each deploy, if enabled. ChangeGuard AI never commits to your repository. |
 | **Permissions** | The ChangeGuard GitHub App (contents and pull requests). The workflow authenticates with a short-lived identity token GitHub issues to it — **no API key, no secret to paste, nothing to rotate**. The environment is bound to the repository's connection in ChangeGuard AI, never written into the repository. |
-| **Effort** | Low. Authorize the App, pick the repository and its environment, add the 14-line workflow file. |
+| **Effort** | Low. Authorize the App, pick the repository and its environment, add the short workflow file. |
 | **Support level** | **GA.** |
 | **Enforcement** | **BLOCK fails the check; HOLD never does.** `enforce_block: false` runs it purely advisory; whether a failed check stops a merge is your branch rule. The deploy step, if you enabled it, is a separate question and a stricter one: it runs on a SHIP and only a SHIP. |
 
@@ -67,16 +67,16 @@ GitLab, Jenkins, Argo, a script: the same `POST /api/cicd/preflight` call, authe
 
 ## Notifications
 
-ChangeGuard AI can alert your team when it detects a change or an incident, so the signal lands where people already look.
+ChangeGuard AI can alert your team when a score drops, a deployment has no available replicas or a collector stops reporting, so the signal lands where people already look.
 
 | Aspect | Detail |
 | --- | --- |
-| **Reads** | The events it already produces (detected changes, incidents, verdicts). |
+| **Reads** | Score drops, degraded deployments, collector health and agent stops. |
 | **Writes** | Outbound notifications to the destinations you configure in-app. |
 | **Permissions** | Configured in the product; destination-specific credentials are entered in-app, not in your cluster. |
 | **Effort** | Low. Point it at the channel your on-call watches. |
 | **Support level** | **GA** (available destinations are configured in-app). |
-| **Value** | Change and incident signal reaches the team without another dashboard to babysit. |
+| **Value** | The signal reaches the team without another dashboard to babysit. |
 
 <Note>
   Specific notification destinations are configured inside the product and may vary by plan. Check the in-app notification settings for the current list, or ask support if you need a destination you don't see.
@@ -92,7 +92,7 @@ The scanners aren't third-party integrations you wire up — they ship with Chan
 | Grype | CVEs in images | **GA, plan-gated** |
 | Pluto | Deprecated / removed Kubernetes APIs | **GA, plan-gated** |
 | Syft | SBOM (software bill of materials) | **GA, plan-gated** |
-| Falco | Runtime security signals | **GA, plan-gated** |
+| Falco | Runtime security signals | **GA, every plan** |
 
 <Info>
   Scanner **findings** are sent to the control plane; the scanned **images and manifests are not**. See [Architecture & data flow](/get-started/architecture).

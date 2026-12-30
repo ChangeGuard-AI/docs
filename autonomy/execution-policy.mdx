@@ -7,13 +7,9 @@ icon: "shield-check"
 
 The execution policy is the contract that bounds what **Auto** may authorize in one environment. It is deny-by-default in every dimension: a new environment has no policy, and an empty or incomplete policy means **nothing auto-executes**, even with the mode set to Auto. Everything outside the policy waits for a human, exactly as in Advise.
 
-You edit it per environment, beside the **Mode** toggle, in **Connected environments** or the environment panel on **Changes → Remediations**. The editor always shows a plain-language summary of the net effect, for example:
+You edit it per environment, in **Connected environments** or the environment panel on **Changes → Remediations**. Select **Auto** in the **Mode** toggle and confirm with your passkey; the policy editor opens under it. **Save Auto policy** asks for your passkey again and shows what it signs, for example:
 
-> Auto may apply manifest patches in _production, payments_ at _high_\+ confidence, up to _5_/hour.
-
-or, when the policy is incomplete:
-
-> Nothing auto-executes — Auto requires a complete policy (namespaces, fix types, confidence floor, hourly cap).
+> Put production in Auto: manifest_patch in namespaces production, payments, at most 5 an hour, confidence high or higher
 
 ## Policy dimensions
 
@@ -22,7 +18,7 @@ or, when the policy is incomplete:
 | **Namespaces** | An explicit allowlist of namespaces where fixes may be authorized automatically | No namespace allowed — nothing executes |
 | **Fix types** | Which remediation classes may be authorized automatically. Today: `manifest_patch`. Code fixes are never auto-executed | No type allowed — nothing executes |
 | **Minimum confidence** | The floor on analysis confidence (`low` / `medium` / `high`) a fix must meet | No confidence accepted — nothing executes |
-| **Max per hour** | A hard cap on automatic authorizations per hour, per environment | Zero — nothing executes |
+| **Max per hour** | A hard cap on the fixes authorized automatically per hour, per environment | Zero — nothing executes |
 
 ## Identity and versioning
 
@@ -43,7 +39,7 @@ The policy is an envelope _inside_ platform-level guarantees you cannot accident
 
 - Every manifest patch is validated server-side against a **field allowlist** of safe operational fields (resource limits and requests, replicas, environment variables, probe tuning, and similar). Patches touching identity or metadata are rejected outright, whatever the policy says.
 - The Executor's own identity is namespace-scoped by the RoleBindings you applied, so even a maximally permissive policy cannot reach namespaces you never granted. See [Execution authority and least privilege](/autonomy/rbac-boundaries).
-- Only one remediation per workload is in flight at a time; a second apply is refused.
+- ChangeGuard AI generates one fix per workload at a time.
 - Every automatic authorization still becomes a single-use, expiring [Permit](/govern/permit), consumed once.
 
 <Warning>

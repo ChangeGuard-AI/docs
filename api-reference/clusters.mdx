@@ -19,10 +19,10 @@ Authorization: Bearer TOKEN
     "provider": "EKS",
     "status": "connected",
     "region": "us-east-1",
+    "version": "v1.35.2",
     "cscScore": 87,
-    "pods": 24,
-    "nodes": 3,
-    "risks": 2
+    "scoreHistory7d": [84, 86, 87],
+    "lastSeen": "2026-12-29T12:00:00Z"
   }
 ]
 ```
@@ -30,25 +30,8 @@ Authorization: Bearer TOKEN
 ## Get Cluster Snapshot
 
 ```bash
-GET /api/cluster?id=production
+GET /api/cluster?clusterId=production
 Authorization: Bearer TOKEN
 ```
 
 Returns the full cluster snapshot including pods, deployments, nodes, events, risks, services, ingresses, and all workload types.
-
-## Cluster Slots
-
-```bash
-GET /api/cluster-slots
-Authorization: Bearer TOKEN
-```
-
-Returns how many clusters are used vs your plan limit:
-
-```json
-{
-  "used": 3,
-  "max": 10,
-  "plan": "professional"
-}
-```

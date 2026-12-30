@@ -16,7 +16,7 @@ kubectl get pods -n changeguard-system
   `deployment "changeguard-operator" successfully rolled out` and the operator pod shows `Running` / `1/1`.
 </Check>
 
-The operator creates a `ChangeGuardAgent` custom resource, which is what tells it to deploy the collector:
+The chart creates a `ChangeGuardAgent` custom resource, which tells the operator to deploy the collector:
 
 ```bash
 kubectl get changeguardagent -A
@@ -38,7 +38,7 @@ kubectl logs -n changeguard-agent deploy/changeguard-collector --tail=20
 ```
 
 <Check>
-  The collector pod is `Running` / `1/1`, and the logs show a **successful push** to `api.changeguard.ai` with no repeated `401` (bad key) or connection-refused (egress) errors.
+  The collector pod is `Running` / `1/1`, and the logs show a **successful push** to `api.changeguard.ai` (`[push] OK`) with no repeated `AUTH FAILED` (bad key) or connection (egress) errors.
 </Check>
 
 The collector serves health on port `9090` (`/healthz` liveness, `/readyz` readiness). If Kubernetes reports it `Ready`, those probes are already passing.
@@ -58,16 +58,18 @@ The collector serves health on port `9090` (`/healthz` liveness, `/readyz` readi
 </Steps>
 
 <Check>
-  Cluster visible in Fleet, CSC Score populated, and a pre-flight check returns a verdict. **That is a successful install.**
+  Cluster visible in **Connected environments**, CSC Score populated, and a pre-flight check returns a verdict. **That is a successful install.**
 </Check>
 
 ## If a step didn't produce the result shown
 
 | Symptom | Most likely cause | What to check |
 | --- | --- | --- |
-| Collector logs show repeated `401` | Wrong or revoked API key | Re-check the key; re-run the [install](/get-started/install) with a valid key. |
+| Collector logs show repeated `AUTH FAILED` | Wrong or revoked API key | Re-check the key; re-run the [install](/get-started/install) with a valid key. |
+| Collector logs show `FORBIDDEN` with `key_environment_mismatch` | The API key was made for another environment | Use this environment's own install command. See [Keys from an install command](/security/api-keys#keys-from-an-install-command). |
+| Collector logs show `FORBIDDEN` with `environment not enrolled` | The cluster was not added in the product | Add it under **Environments → Add environment → Kubernetes**. |
 | Collector logs show connection timeouts | No egress to `api.changeguard.ai:443` | Confirm outbound HTTPS and DNS. **There is no HTTP-proxy support today** — the cluster needs direct egress. |
-| Cluster never appears in Fleet | Collector not `Ready` | Confirm Step 2 is green; give it a few minutes; check the logs for pushes. |
+| Cluster never appears in **Connected environments** | Collector not `Ready` | Confirm Step 2 is green; give it a few minutes; check the logs for pushes. |
 | Operator `CrashLoopBackOff` | RBAC or CRD not applied | `kubectl describe`/`logs` in `changeguard-system`; confirm the CRD installed. |
 
 Next: [**Your First Recommendation →**](/get-started/first-30-minutes)

@@ -14,23 +14,23 @@ Connections to ChangeGuard AI are encrypted with TLS 1.3. Inside ChangeGuard AI'
 - **Cloudflare → application:** requests travel through a Cloudflare Tunnel, which requires a post-quantum key agreement, and then to the application over TLS 1.3 with a hybrid ML-KEM key exchange only. Cloudflare terminates TLS, so it can read a request before it passes it on, as any edge or load balancer can. The `changeguard` CLI can seal its requests so that they stay encrypted through the edge; see [Post-quantum cryptography](/security/post-quantum-cryptography#sealed-cli-requests).
 - **Between services in the cluster:** mutual TLS 1.3 with a hybrid ML-KEM key exchange only. Each service accepts only the callers it names, and Kubernetes network policies close the plain HTTP ports between pods.
 - **Backend → Database:** TLS 1.3 with a hybrid ML-KEM key exchange only. The backend verifies the server's certificate and name (`sslmode=verify-full`), and the database refuses a connection without TLS.
-- **ChangeGuard AI → AWS, your AWS account and other services:** outbound connections leave through a gateway that allows only named destinations and requires TLS 1.3 with a hybrid ML-KEM key exchange. GitHub does not offer one and is the one named exception.
+- **ChangeGuard AI → AWS, your AWS account and other services:** outbound connections leave through a gateway that allows only named destinations and requires TLS 1.3 with a hybrid ML-KEM key exchange. GitHub does not offer one and is the named exception.
 
 ### At Rest
 
 - **Customer content:** encrypted in the backend with AES-256-GCM before it is written to the database, with a key derived for each value. This covers scan results, environment snapshots, change records and diffs, verdict reasons, incidents and their conversations, Permits and execution reports, code graphs, integration, notification and webhook settings, and member email addresses. A stored value opens only in the place it was written (workspace, table, column and row).
 - **What the database can still read:** the fields it filters, joins or sorts on (names, namespaces, states, times, and identifiers such as workload names and image digests), settings such as an environment's mode and Auto policy, the embedding vectors it searches, and the shape of the data: which rows exist, when they changed and how large they are. Append-only records such as audit entries and verdicts that were written before a field was first encrypted in December 2026 were not rewritten.
 - **Data keys:** generated in AWS and kept in AWS Secrets Manager. They are never stored in a Kubernetes Secret, the database or a log; the services that use them hold them in memory while they run.
-- **Database storage:** PostgreSQL runs on an Azure managed disk, which Azure encrypts at rest with 256-bit AES and platform-managed keys.
+- **Database storage:** PostgreSQL runs on Amazon EBS volumes, encrypted at rest with 256-bit AES and a key of ours in AWS KMS.
 - **Backups:** compressed and encrypted with AES-256 on the database server before they are sent to Amazon S3 (US East, N. Virginia).
-- **API Keys:** Stored as bcrypt hashes, not reversible. The plaintext key exists only in memory during the initial creation response.
+- **API Keys:** Stored as bcrypt hashes, not reversible. The full key is shown once, when it is created, and is never written to the database or a log.
 - **Integration Tokens:** GitLab tokens are stored encrypted in the database; GET responses mask tokens (first 4 + last 4 characters visible). GitHub stores no customer token at all — the integration is a GitHub App installation, and each workflow run authenticates with a short-lived identity token GitHub issues to it.
 
 ## Data Retention
 
 Only the latest snapshot per cluster is retained. It is held in memory and, encrypted as described above, in the database, and each new snapshot replaces the one before. The Edge agent pushes one every 10 seconds by default.
 
-Score history is persisted in PostgreSQL and retained indefinitely. You can export score history and full cluster reports as CSV or JSON at any time from the dashboard.
+Score history is kept while the environment reports. It is deleted when the environment is removed or has sent no data for 24 hours. You can export score history and full cluster reports from the dashboard.
 
 Audit trail entries are retained indefinitely and can be exported for compliance review.
 
@@ -41,8 +41,9 @@ Engineering Opinions, incident workspace conversations and decisions, Code Graph
 ChangeGuard AI follows a principle of data minimization — it collects only what's needed to calculate the CSC score and surface risks:
 
 - **Metadata only:** Resource names, status, counts, and configurations — not data contents
-- **Secret values are not sent:** The Edge collector's permissions let it read Kubernetes Secrets, and it loads them into memory when it takes a snapshot. It keeps only each Secret's name, namespace, type and number of keys. Secret values and ConfigMap data are not stored or sent to ChangeGuard AI. See [Permissions & RBAC](/get-started/permissions)
-- **No application data:** Persistent volume contents and network payloads are never read, and source code is never sent to ChangeGuard AI. With the optional [Code Graph](/investigate/code-graph), an indexer you run in your own cluster reads the repositories you list and ships only the derived graph (symbol names, file paths, relations and the commit SHA); the source and the clone credential stay in your cluster
+- **Secret values are not sent:** With its Secret inventory turned on, the Edge collector reads Kubernetes Secrets and loads them into memory when it takes a snapshot. It keeps only each Secret's name, namespace, type and number of keys. Secret values and ConfigMap data are not stored or sent to ChangeGuard AI. See [Permissions & RBAC](/get-started/permissions)
+- **No application data:** Persistent volume contents and network payloads are never read. ChangeGuard AI receives the diff of a change only when your pipeline reports it. With the optional [Code Graph](/investigate/code-graph), an indexer you run in your own cluster reads the repositories you list and ships only the derived graph (symbol names, file paths, relations and the commit SHA); the source and the clone credential stay in your cluster
+- **AI agents by name:** [Agent Fleet](/agents/agent-fleet) keeps the names that mark an agent, such as its image, its settings, its owner labels and its identity, never the value of a setting
 - **Configurable logging:** Pod log collection is off by default and only enabled when you choose to turn it on
 
 <Tip>
@@ -66,10 +67,10 @@ Every AI capability reaches Amazon Bedrock through one router in the control pla
 | Capability | Sent to the model | Never sent |
 | --- | --- | --- |
 | Engineering Opinion, Reasoning, Experience | The root-cause analysis, its cited evidence and any recalled experience from your own workspace | The raw diff, Secret values, source code |
-| Incident workspace (`@changeguard-ai` replies, summaries) | The incident's record and the conversation it is asked about | Anything outside that incident |
-| Root-cause analysis | The incident's evidence and, where a repository is indexed, the Code Graph as the code behind the change | Source code |
+| Incident workspace (`@changeguard-ai` replies, summaries) | The incident's record, including the diff of its change, and the conversation it is asked about | Anything outside that incident |
+| Root-cause analysis | The incident's evidence, the reported change with its diff and, where a repository is indexed, the Code Graph as the code behind the change | The rest of the repository |
 
-Before any text is sent to a model, ChangeGuard AI removes values shaped like credentials from it: API keys and tokens in common formats, bearer tokens, credentials inside URLs, and settings that hold access keys, private keys or client secrets. A model's answer passes through the same filter. The filter matches known shapes, so it is not a guarantee for a secret in an unusual format.
+Before any text is sent to a model, ChangeGuard AI removes values shaped like credentials from it: API keys and tokens in common formats, bearer tokens, credentials inside URLs, and settings that hold access keys, private keys or client secrets. An Engineering Opinion passes through the same filter before it is stored. The filter matches known shapes, so it is not a guarantee for a secret in an unusual format.
 
 ### Tenant memory (Engineering Experience)
 
@@ -89,10 +90,6 @@ Any signed-in member of the tenant can read the workspace, comment, reply and me
 
 ## Data Deletion
 
-When you delete your account or a cluster is removed:
-
-- Cluster snapshot data is removed from memory and from the database
-- Score history, audit entries, and configuration are deleted from the database via cascading foreign key constraints
-- API keys associated with the tenant are permanently deleted
+When a cluster is removed, its snapshot, scan results and score history are deleted and the keys issued for it are revoked. Audit entries are kept. When your account is deleted, all of its data is deleted.
 
 The production database keeps encrypted backups for disaster recovery: three weekly full backups, with daily differentials and the write-ahead log between them. A row deleted from the database therefore stays in those backups until the third full backup after it expires, about three weeks, and a backup object removed from storage stays recoverable for 14 more days. Deleting data from the database does not remove it from the backups before then. Backups restore the whole database to a point in time; there is no per-tenant restore. Full-tenant erasure, including the data of the engineering-intelligence and investigation capabilities, goes through [support](mailto:support@changeguard.ai).

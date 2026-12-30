@@ -8,7 +8,7 @@ icon: "plug"
 An **environment** is a place changes land that ChangeGuard AI can see — read-only. Once one is connected, Preflight preselects it as the **Target** and every judgment is made *against this environment's live state*: what is running, what it can afford, how healthy it is right now.
 
 <Note>
-  Connecting an environment is a **Professional** capability (and part of the design-partner program); the trial marks the Fleet surfaces with a **Pro** tag and explains the gate when you open them. Preflight and GitHub pull-request verdicts do not require it.
+  Connecting an environment is available on every plan. Preflight and GitHub pull-request verdicts do not require it.
 </Note>
 
 ## The default: connect centrally (Fleet)
@@ -29,7 +29,7 @@ Open **Environments → Add environment** and choose **AWS / EKS**. (You can als
     ChangeGuard AI generates the exact read-only authorization for the clusters you selected; you run it with your own credentials. Cluster access is a grant you make and can revoke — removing it cuts ChangeGuard AI off within about a minute.
   </Step>
   <Step title="Verify">
-    Within about a minute the environment reads **Ready** in **Environments → Connected environments**, with its evidence source (Fleet), its judgment readiness and its live counts; it also appears in the header switcher and in **Fleet → Overview**. Back in Preflight, the **Target** now reads _judged against this environment's live state_.
+    Within about a minute the environment reads **Ready** in **Environments → Connected environments**, with its evidence source (Fleet), its judgment readiness and its live counts; it also appears in the header switcher and in **Overview**. Back in Preflight, the **Target** now reads _judged against this environment's live state_.
   </Step>
 </Steps>
 

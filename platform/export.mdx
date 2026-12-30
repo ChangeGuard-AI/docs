@@ -7,7 +7,7 @@ description: "CSV and JSON exports for compliance"
 
 Export score history as CSV from the dashboard or API:
 
-**Dashboard:** Score History → **Export Score CSV**
+**Dashboard:** [Score History](https://app.changeguard.ai/fleet?view=score-history) → **Export scores**
 
 **API:**
 ```bash
@@ -26,7 +26,7 @@ timestamp,score,nodes,pods,risks
 
 Export a complete security posture snapshot:
 
-**Dashboard:** Score History → **Export Full Report**
+**Dashboard:** [Score History](https://app.changeguard.ai/fleet?view=score-history) → **Export full report**
 
 **API (CSV):**
 ```bash
@@ -40,12 +40,7 @@ curl -H "Authorization: Bearer TOKEN" \
   "https://api.changeguard.ai/api/export?clusterId=production&format=json"
 ```
 
-The report includes:
-- CSC score and breakdown
-- All deployments with replica status
-- All pods with health status and restarts
-- Active change risks with severity and recommendations
-- Node health and resource utilization
+The CSV report includes the CSC score, deployments, pods, active risks and nodes. The JSON report includes the CSC score, a summary, deployments and active risks.
 
 ## Audit Trail Export
 
@@ -56,4 +51,4 @@ curl -H "Authorization: Bearer TOKEN" \
   "https://api.changeguard.ai/api/audit/export?format=csv"
 ```
 
-Includes deployment validations, decisions (SAFE/WARN/BLOCK), scores, and timestamps.
+Includes who, which environment, decisions (SAFE/WARN/BLOCK), scores and timestamps.

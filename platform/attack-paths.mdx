@@ -9,11 +9,13 @@ Attack Path Analysis maps how a compromised workload could escalate privileges, 
 
 | Node Type | Represents |
 | --- | --- |
+| Internet | Where outside traffic comes from |
+| Ingress | Route into the cluster |
+| Service | Route to pods |
 | Pod | Running workload (entry point) |
-| ServiceAccount | Kubernetes identity |
-| Role / ClusterRole | Permission set |
-| Binding | Links identity to permissions |
-| Resource | Target (secrets, pods/exec, RBAC) |
+| ServiceAccount | Kubernetes identity, with its roles |
+| Secret | Target |
+| Escalation | What the identity could do next |
 
 ## What It Finds
 
@@ -21,5 +23,3 @@ Attack Path Analysis maps how a compromised workload could escalate privileges, 
 - **Pod → secrets access**: reading secrets in other namespaces
 - **Pod → pod exec**: lateral movement to other pods
 - **Escalation chains**: self-grant cluster-admin via RoleBinding creation
-
-Paths are ranked by length (fewer hops = higher risk) and severity.

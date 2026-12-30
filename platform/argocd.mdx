@@ -1,21 +1,20 @@
 ---
 title: "ArgoCD Integration"
-description: "Score and gate ArgoCD deploys fleet-wide"
+description: "Score ArgoCD deploys fleet-wide"
 ---
 
-## Gate Every Sync
+## Judge before the sync
 
-Add a [PreSync hook](/gate-your-pipeline#argocd-presync-hook) and every ArgoCD sync checks the cluster's CSC score before it applies — a sync into a degraded cluster fails instead of becoming an incident.
+Judge the manifest in the pipeline that writes the commit ArgoCD syncs, and let only a SHIP through. See [Use the Verdict in CI](/gate-your-pipeline#gitops-argocd-flux).
 
 ## What the score catches for ArgoCD operators
 
-- **Controller trouble before the outage** — an ArgoCD controller trending toward its memory limit degrades the runtime score while apps are still healthy, not after the OOMKill takes them all to `Unknown`.
-- **Upgrades with history** — the score's history dimension remembers how the last controller upgrade went on this cluster.
+- **Controller trouble**: an ArgoCD controller that crash-loops, restarts repeatedly or has no available replicas lowers the score.
 - **Fleet-wide blast radius** — the same bad image or sync failure appearing across clusters is correlated automatically.
 
 ## Auto-Discovery
 
-When ArgoCD discovery is enabled (`gitops.argoCD.enabled`), the in-cluster agent reads ArgoCD `Application` resources directly from the Kubernetes API and pushes them to ChangeGuard AI. No ArgoCD API token, admin secret, or server URL is required — and because the read happens inside the cluster, it works even when the ChangeGuard AI control plane has no network path to your ArgoCD server.
+When ArgoCD discovery is enabled (`agent.watchers.gitops.argoCD.enabled`), the in-cluster agent reads ArgoCD `Application` resources directly from the Kubernetes API and pushes them to ChangeGuard AI. No ArgoCD API token, admin secret, or server URL is required — and because the read happens inside the cluster, it works even when the ChangeGuard AI control plane has no network path to your ArgoCD server.
 
 The agent:
 
@@ -44,4 +43,4 @@ ChangeGuard AI correlates ArgoCD data across clusters to detect fleet-wide issue
 
 ## No tokens to manage
 
-Because discovery reads `Application` resources directly, there is no ArgoCD token or admin secret to create, store, or rotate. If applications don't appear, confirm that `gitops.argoCD.enabled` is set and that the collector's ClusterRole can read `argoproj.io` resources — the Helm chart grants this by default.
+Because discovery reads `Application` resources directly, there is no ArgoCD token or admin secret to create, store, or rotate. If applications don't appear, confirm that `agent.watchers.gitops.argoCD.enabled` is set and that the collector's ClusterRole can read `argoproj.io` resources — the Helm chart grants this by default.

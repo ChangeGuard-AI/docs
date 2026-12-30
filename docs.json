@@ -2,7 +2,7 @@
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
   "name": "ChangeGuard AI",
-  "description": "ChangeGuard AI — the decision and control layer for infrastructure change. Know whether a production change should happen before it executes: a SHIP, HOLD or BLOCK judgment against the actual target environment, authority bound to a short-lived Permit, execution by a verified Executor, and the outcome verified against fresh evidence. Kubernetes on AWS EKS today.",
+  "description": "ChangeGuard AI — the decision and control layer for infrastructure change. Know whether a production change should happen before it executes: a SHIP, HOLD or BLOCK judgment against the actual target environment, authority bound to a short-lived Permit, execution by a verified Executor, and the outcome verified against fresh evidence. Kubernetes on Azure and AWS.",
   "colors": {
     "primary": "#4f46e5",
     "light": "#6366f1",
@@ -100,6 +100,14 @@
             ]
           },
           {
+            "group": "Agent Fleet",
+            "icon": "robot",
+            "pages": [
+              "agents/agent-fleet",
+              "agents/stop-pause-resume"
+            ]
+          },
+          {
             "group": "Observe",
             "icon": "eye",
             "pages": [
@@ -167,8 +175,7 @@
           {
             "group": "AI Analysis",
             "pages": [
-              "ai/overview",
-              "ai/nvidia-nim"
+              "ai/overview"
             ]
           },
           {
@@ -254,6 +261,11 @@
     }
   },
   "redirects": [
+    {
+      "source": "/ai/nvidia-nim",
+      "destination": "/ai/overview",
+      "permanent": true
+    },
     {
       "source": "/quickstart",
       "destination": "/get-started/connect-your-fleet",

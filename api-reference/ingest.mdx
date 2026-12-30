@@ -15,6 +15,8 @@ Content-Encoding: gzip
 
 The agent sends a gzip-compressed JSON payload containing the full cluster state. The backend decompresses, calculates the CSC score, stores the snapshot, persists score history, and evaluates alert rules.
 
+With a [key from an install command](/security/api-keys#keys-from-an-install-command), `X-Cluster-Id` is that key's own environment. Any other is answered `403`.
+
 **Response:**
 ```json
 { "status": "ok" }
@@ -64,10 +66,12 @@ Content-Type: application/json
 ```json
 {
   "decision": "SAFE",
+  "allowed": true,
   "csc_score": 87,
+  "threshold": 70,
   "risks": [],
-  "message": "Deployment validated successfully"
+  "message": "✅ SAFE TO DEPLOY: CSC Score 87/100"
 }
 ```
 
-Decisions: `SAFE` (score ≥ 70), `WARN` (score 50-69), `BLOCK` (score < 50).
+Decisions: `SAFE` (score 70 or higher, nothing critical) or `WARN` (anything else, and a cluster that has not reported). Let only `SAFE` through. For a SHIP, HOLD or BLOCK verdict on the change itself, use [`/api/cicd/preflight`](/gate-your-pipeline#any-other-pipeline--one-api-call).

@@ -5,7 +5,7 @@ description: "The invariants that hold even when a model is wrong, a policy chan
 icon: "lock"
 ---
 
-Governed execution is only trustworthy if its safety properties are _invariants_ — things that stay true when a model produces a bad patch, an operator changes the policy mid-flight, an attacker holds a stolen token, or the control plane crashes at the worst possible moment. These are the invariants ChangeGuard maintains. Each is exercised by an automated test that blocks the build, and the end-to-end path is exercised against production every day ([Testing and assurance](/security/testing-and-assurance)).
+Governed execution is only trustworthy if its safety properties are _invariants_ — things that stay true when a model produces a bad patch, an operator changes the policy mid-flight, an attacker holds a stolen token, or the control plane crashes at the worst possible moment. These are the invariants ChangeGuard AI maintains. Each is exercised by an automated test that blocks the build ([Testing and assurance](/security/testing-and-assurance)).
 
 ## Authority
 
@@ -13,7 +13,7 @@ Governed execution is only trustworthy if its safety properties are _invariants_
 - **Authority binds the exact action.** The authorization records the canonical action hash. A modified action needs a new approval and a new Permit; a Permit for A can never execute B — the Executor applies only the signed bytes.
 - **Auto fails closed.** An empty or default policy authorizes nothing. In-policy authorizations record the policy id, version, scope and rule. Outside the policy, the change returns to a human.
 - **A policy change revokes and versions.** Permits issued under the old version are revoked; nothing is re-authorized silently under the new one.
-- **No standing authority.** Enabling execution approves nothing; reading never implies writing; the execution role carries no AWS permissions and the Kubernetes identity holds only `get`/`list`/`patch` in your namespaces.
+- **No standing authority.** Enabling execution approves nothing; reading never implies writing; the execution role carries no AWS permissions and the Kubernetes identity holds only `get`/`list`/`patch` on workloads, and a Local Executor's optional [lifecycle rights](/execute/local-executor#lifecycle-rights-for-ai-agents), in your namespaces.
 
 ## The Permit
 
@@ -28,15 +28,16 @@ Governed execution is only trustworthy if its safety properties are _invariants_
 ## What may be changed at all
 
 - **Server-side field allowlist.** Every manifest patch — model-generated or not — is validated against an allowlist of safe operational fields (resources, replicas, environment variables, probes, and similar). Patches that touch identity or metadata are rejected. The Executor re-checks the same allowlist and refuses exec probes.
-- **Manifest patches only.** Code-level fixes are never executed automatically, in any mode, under any policy.
-- **One remediation per workload at a time.** While any remediation or rollback is in flight for a workload, further apply requests are refused.
+- **Fixes are manifest patches only.** Code-level fixes are never executed automatically, in any mode, under any policy.
+- **An order to an AI agent changes three things only:** the replica count of its workload, the time of its last restart, and ChangeGuard AI's own isolation policy. See [Stop, pause and resume an agent](/agents/stop-pause-resume).
+- **One generated fix per workload at a time.** While a change is in flight for a workload, ChangeGuard AI generates no other fix for it.
 
 ## What happens when a fix is wrong
 
-- **No un-undoable writes.** Pre-state is captured read-before-write before the first apply; if it cannot be recorded, the Executor refuses to execute. See [Compensating actions](/autonomy/compensating-actions).
+- **No write without a recorded pre-state.** Pre-state is captured read-before-write before the first apply; if it cannot be recorded, the Executor refuses to execute. See [Compensating actions](/autonomy/compensating-actions).
 - **Drift refusal.** If the touched fields changed since the remediation (a human intervened), the rollback stops rather than overwriting — preserving the human's change and escalating.
 - **Exactly one compensating action,** under its own authority and its own Permit — no retry loops, no rollback-of-a-rollback — and a rollback terminal state always leaves the incident `escalated`, never silently resolved.
-- **VERIFIED requires observation.** No fresh evidence, no VERIFIED. Still unhealthy after the window → failed. A silent attempt is `unreported`, failed and escalated — never assumed to have worked.
+- **A fix is VERIFIED only by observation.** No fresh evidence, no VERIFIED. Still unhealthy after the window → failed. A silent attempt is `unreported`, failed and escalated — never assumed to have worked.
 
 ## Failure modes, by design
 
@@ -57,4 +58,4 @@ The control plane is deliberately crash-tolerant: restarts injected at every lif
 
 ## Validated, not asserted
 
-Every guarantee above corresponds to a named test in the build — the Permit safety matrix, the authority and failure-mode suites, the Executor's own refusals — and the customer-visible behaviours (revoked and expired Permits, cross-tenant and cross-environment refusal, no VERIFIED without observation) are exercised through the real UI by a blocking customer-security gate. The whole path is then walked against production every day by the live acceptance journey. See [Testing and assurance](/security/testing-and-assurance).
+Every guarantee above corresponds to a named test in the build — the Permit safety matrix, the authority and failure-mode suites, the Executor's own refusals — and the customer-visible behaviours (revoked and expired Permits, cross-tenant and cross-environment refusal, no VERIFIED without observation) are exercised through the real UI by a blocking customer-security gate. See [Testing and assurance](/security/testing-and-assurance).

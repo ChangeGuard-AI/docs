@@ -9,7 +9,7 @@ ChangeGuard is **autonomous-capable by design and human-controlled by default**.
 
 | Mode | What ChangeGuard may do | What must exist before anything executes |
 | --- | --- | --- |
-| **Advise** (default) | Detect, diagnose, propose the exact fix, prepare it for execution, and — once authorized — execute and verify it | A **human authorization**: a signed-in operator, admin or owner approves this exact change and confirms it with a passkey. API keys cannot approve. |
+| **Advise** (default) | Detect, diagnose, propose the exact fix, prepare it for execution, and — once authorized — execute and verify it | A **human authorization**: a signed-in operator or admin approves this exact change and confirms it with a passkey. API keys cannot approve. |
 | **Auto** (opt-in) | Everything in Advise, plus authorize its own proposal **inside an explicit policy** | A complete, non-empty **execution policy** for this environment — namespaces, fix types, a confidence floor, an hourly cap — with a policy id and version, confirmed with a passkey when it is put in place. Outside the policy, the change waits for a human exactly as in Advise. |
 
 Either way, authority becomes a [ChangeGuard Permit](/govern/permit) bound to the exact action, and an [Executor](/execute/cloud-executor) carries out only the permitted action. Judgment never authorizes; a verdict of SHIP is a belief, not a grant.
@@ -20,7 +20,7 @@ Either way, authority becomes a [ChangeGuard Permit](/govern/permit) bound to th
 
 ## Where you set it
 
-Open the environment in **Connected environments** (or the environment panel at the top of **Changes → Remediations**). The **Mode** toggle reads **Advise** or **Auto**; the policy editor sits beside it. An environment with no explicit setting is Advise.
+Open the environment in **Connected environments** (or the environment panel at the top of **Changes → Remediations**). The **Mode** toggle reads **Advise** or **Auto**; the policy editor opens under it in Auto. An environment with no explicit setting is Advise.
 
 ## Advise — the default
 
@@ -36,7 +36,7 @@ In Auto, ChangeGuard may authorize its own proposal — but only when **all** of
 2. the proposal is inside every dimension — the target namespace is allowed, the fix type is allowed (manifest patches only; code fixes are never auto-executed), the analysis confidence meets the floor, and the hourly cap has headroom;
 3. the action passes the same server-side allowlist as every other change.
 
-Anything outside the policy is created as **Awaiting approval** for a human, exactly as in Advise. An empty or default policy **fails closed**: nothing auto-executes, and the product says so. A fix authorized by policy records _approved by agent-policy_ and the policy id and version that authorized it, so history always says who decided.
+Anything outside the policy is created as **Awaiting approval** for a human, exactly as in Advise. An empty or default policy **fails closed**: nothing auto-executes. A fix authorized by policy records _approved by agent-policy_ and the policy id and version that authorized it, so history always says who decided.
 
 The policy is re-derived at the moment of execution, not just at proposal time: editing a policy bumps its version and revokes every Permit issued under the old one. A change already consumed completes under the authority it had; a change not yet consumed returns to a human. It is never re-authorized silently under the new version.
 

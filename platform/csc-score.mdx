@@ -5,11 +5,11 @@ description: "Understanding the Change Safety Confidence score"
 
 ## Overview
 
-The CSC score is calculated on every agent push (every 10 seconds by default). It evaluates four categories weighted to reflect deployment risk.
+The CSC score is calculated on every agent push (every 10 seconds by default). It starts at 100. Cluster and runtime problems subtract at full weight, policy findings at most 15 points together, and CVE exposure lowers it further.
 
-## Categories
+## What lowers it
 
-### Policy Compliance (40 points)
+### Policy findings
 
 Checks every pod and deployment for:
 - Resource limits and requests defined
@@ -17,24 +17,16 @@ Checks every pod and deployment for:
 - Security context (non-root, read-only filesystem, capabilities dropped)
 - Image pull policy and tag specificity (no `latest` tags)
 
-### Runtime Signals (28 points)
+### Runtime problems
 
 Detects active problems:
 - CrashLoopBackOff pods
-- OOM kills
-- High restart counts (>5)
+- High restart counts (>10)
 - ImagePullBackOff
-- Pending pods
+- Deployments with no available replicas
+- Failed jobs
 
-### Historical Stability (17 points)
-
-Tracks recent deployment changes:
-- Image updates in the last 5 minutes
-- Scale changes
-- Rollouts in progress
-- Rollback frequency
-
-### Cluster Health (15 points)
+### Cluster problems
 
 Node-level health:
 - Node Ready/NotReady status
@@ -42,10 +34,14 @@ Node-level health:
 - Disk pressure
 - Available capacity vs requested
 
+## Dimensions
+
+The console also shows four dimensions: Security (30), Reliability (40), Drift (15) and Posture (15).
+
 ## Custom Policies
 
-Create custom scoring rules in **Policy Engine** to enforce your organization's standards. Custom policies add or subtract points from the CSC score when conditions match.
+On Professional and Enterprise, create custom scoring rules in [**Custom Policies**](https://app.changeguard.ai/fleet?view=custom-policies) to enforce your organization's standards. Custom policies add or subtract points from the CSC score when conditions match.
 
 ## Score History
 
-Score history is persisted in PostgreSQL and survives backend restarts. View trends over days, weeks, or months in the Score History view. Export as CSV for compliance reporting.
+Score history is persisted in PostgreSQL and survives backend restarts. The Score History view shows the most recent 8,640 points. Export as CSV for compliance reporting.

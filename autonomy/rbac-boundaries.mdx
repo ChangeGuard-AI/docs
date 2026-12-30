@@ -5,7 +5,7 @@ description: "Reading never implies writing. Execution uses its own per-environm
 icon: "key"
 ---
 
-The most important security property of ChangeGuard execution is architectural: **execution authority is separate from evidence, separate per environment, and inert without a Permit.** Nothing ChangeGuard reads lets it write; nothing it may write is reachable without a live, consumed Permit; and the identity that writes cannot do anything beyond `get`, `list` and `patch` on workloads in the namespaces you chose.
+The most important security property of ChangeGuard AI execution is architectural: **execution authority is separate from evidence, separate per environment, and inert without a Permit.** Nothing ChangeGuard AI reads lets it write; nothing it may write is reachable without a live, consumed Permit; and the identity that writes cannot do anything beyond `get`, `list` and `patch` on workloads, and a Local Executor's optional [lifecycle rights](/execute/local-executor#lifecycle-rights-for-ai-agents), in the namespaces you chose.
 
 ## Three identities, kept apart
 
@@ -13,7 +13,7 @@ The most important security property of ChangeGuard execution is architectural: 
 | --- | --- | --- |
 | **Fleet** (evidence) | A read role in your account limited to EKS discovery, plus a per-cluster read-only Kubernetes grant | `get`/`list` on cluster state. No `watch`, no writes, no wildcards, no Secret access requested. |
 | **Edge** (optional local evidence) | A read-only collector in your cluster | Supplies evidence only. It never acts, and it is never required for execution. |
-| **Executor** (action) | **Cloud Executor:** a per-environment execution role in your account with **no AWS permissions**, mapped by an EKS access entry to a per-environment Kubernetes group. **Local Executor:** a per-environment ServiceAccount. | `get`, `list`, `patch` on Deployments, StatefulSets and DaemonSets in the namespaces you chose — only with a consumed [Permit](/govern/permit). |
+| **Executor** (action) | **Cloud Executor:** a per-environment execution role in your account with **no AWS permissions**, mapped by an EKS access entry to a per-environment Kubernetes group. **Local Executor:** a per-environment ServiceAccount. | `get`, `list`, `patch` on Deployments, StatefulSets and DaemonSets, and a Local Executor's optional [lifecycle rights](/execute/local-executor#lifecycle-rights-for-ai-agents), in the namespaces you chose — only with a consumed [Permit](/govern/permit). |
 
 The execution role is always a different role from the read role (`read_write_not_separated` is refused), and it is registered per (connection, environment). Reading is a standing, read-only grant you can revoke; writing is never standing at all.
 
@@ -22,8 +22,8 @@ The execution role is always a different role from the read role (`read_write_no
 Everything about execution carries the environment's instance — `<environment-slug>-<10 hex of a hash of tenant and environment>`:
 
 - the IAM role `ChangeGuardExecutor-<instance>` (Cloud) or the ServiceAccount `changeguard-local-executor-<instance>` (Local);
-- the Kubernetes group `changeguard:executor:<instance>`;
-- the ClusterRole `changeguard-executor-<instance>` and the RoleBindings of the same name in each granted namespace.
+- the Kubernetes group `changeguard:executor:<instance>` (Cloud);
+- the ClusterRole and the RoleBindings in each granted namespace: `changeguard-executor-<instance>` (Cloud) or `changeguard-local-executor-<instance>` (Local).
 
 Two environments on one physical cluster — even two tenants in one AWS account — never share a role ARN, an EKS access entry or a write-authority group. The invariant ChangeGuard enforces at issuance and again at consume:
 
@@ -33,7 +33,7 @@ A role bound to another environment, another tenant, or another account is refus
 
 ## What the Executor can never do
 
-The ClusterRole only _defines_ `get`, `list` and `patch` on `apps/deployments`, `apps/statefulsets` and `apps/daemonsets`; authority exists only where a RoleBinding grants it, in the namespaces you selected. `kube-*` namespaces are never granted. There is no `delete`, no `create`, no `update` (full replace), no `pods/exec`, no Secrets, no RBAC writes, no impersonation, no node access, no wildcard verbs or resources, and no cluster-admin — anywhere in the execution model.
+The ClusterRole only _defines_ `get`, `list` and `patch` on `apps/deployments`, `apps/statefulsets` and `apps/daemonsets`; authority exists only where a RoleBinding grants it, in the namespaces you selected. `kube-*` namespaces are never granted. The optional [lifecycle rights](/execute/local-executor#lifecycle-rights-for-ai-agents) add the scale of Deployments and StatefulSets, and ChangeGuard AI's own isolation policies. There is no `delete`, no `create` and no `update` (full replace) of a workload, no `pods/exec`, no Secrets, no RBAC writes, no impersonation, no node access, no wildcard verbs or resources, and no cluster-admin — anywhere in the execution model.
 
 <Frame caption="Verify execution access proves the negatives, not just the positives: every verb the Executor must not hold is checked and must come back denied.">
   <img
@@ -55,9 +55,9 @@ Before an environment is execution-ready, and again every 12 hours, ChangeGuard 
 | Assume execution role | Executor | a 15-minute session with the external ID |
 | EKS authentication | Executor | the access entry maps the role |
 | Environment match | Executor | TLS against the pinned CA, a token bound to that cluster, the probe Permit binds it |
-| Required access | Executor | `get`/`list`/`patch` on workloads in every chosen namespace |
-| No excess authority | Executor | **cannot** delete, create, exec, read Secrets, escalate, impersonate, use wildcards or act cluster-wide |
-| Namespace scope | Executor | nothing outside the chosen namespaces |
+| Required access | Executor | `get`/`list`/`patch` on Deployments in every chosen namespace |
+| No excess authority | Executor | **cannot** delete or create workloads, exec, read Secrets, escalate, impersonate, use wildcards or act cluster-wide |
+| Namespace scope | Executor | no `patch` in `kube-system`, `default` or an unused namespace |
 | Permit verification | Executor | verified a signed probe Permit against the published key |
 
 A path verifies for 24 hours. A failed verification takes the path out of service and revokes its live Permits.
@@ -67,7 +67,7 @@ A path verifies for 24 hours. A failed verification takes the path out of servic
 Execution is bounded by two mechanisms that fail independently:
 
 1. **Authority (logical).** No Permit, no action. The Permit binds the exact action, target, environment, executor and authority, expires in minutes, is consumed once, and is refused at consume if the approval, the policy version or the execution path changed.
-2. **Identity (physical).** Even a valid Permit can only be exercised through an identity that holds `get`/`list`/`patch` in the granted namespaces. If the binding is gone, the Kubernetes API server refuses the write, full stop.
+2. **Identity (physical).** Even a valid Permit can only be exercised through an identity that holds the verbs you granted, in the namespaces you granted. If the binding is gone, the Kubernetes API server refuses the write, full stop.
 
 A control-plane bug, a compromised policy or a malicious patch cannot cross the second fence; a stolen credential cannot cross the first.
 
@@ -78,8 +78,8 @@ Every one of these is under your control, effective immediately, with no ChangeG
 - **Delete the EKS access entry, the RoleBinding or the execution role** — the Cloud Executor can no longer act in that environment.
 - **Scale the Local Executor to zero, delete its manifest, or revoke its API key** — queued work holds; nothing executes.
 - **Shrink the RoleBindings** — writes outside the new scope fail at the API server.
-- **Disable execution, revoke Permits, or set the mode back to Advise** in ChangeGuard — nothing further is served.
+- **Disable execution, or withdraw the approval,** in ChangeGuard AI: nothing further is served. **Set the mode back to Advise:** the policy authorizes nothing further.
 
 <Note>
-  The Executor is intentionally boring: verify, consume once, record pre-state, apply one patch, read back, report. Analysis, authorization, Permit issuance, verification and audit all live in the control plane, where they cannot widen cluster access. Executor liveness is monitored — a stale Executor is flagged in the product, so "nothing is happening" is always distinguishable from "nothing is wrong".
+  The Executor is intentionally boring: verify, consume once, record pre-state, apply one change, read back, report. Analysis, authorization, Permit issuance, verification and audit all live in the control plane, where they cannot widen cluster access. Executor liveness is monitored — a stale Executor is flagged in the product, so "nothing is happening" is always distinguishable from "nothing is wrong".
 </Note>

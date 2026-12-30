@@ -39,46 +39,54 @@ ChangeGuard AI is operator-managed, and the Helm chart is the single install art
 | `agent.security.grype.enabled` | `true` | CVE scanning |
 | `agent.security.falco.enabled` | `true` | Runtime detection |
 | `agent.collector.pushInterval` | `10s` | Snapshot frequency |
-| `global.imageRegistry` | _unset_ | Override the registry for every image (air-gapped installs) |
+| `global.imageRegistry` | _unset_ | Registry for the operator, collector and scanner images (air-gapped installs) |
 
 ## Azure Kubernetes Service (AKS)
 
-Install the same chart with `--set agent.provider=AKS` and, optionally, `--set agent.region=<your Azure region>`. Both are display metadata. On AKS the Edge collector is how ChangeGuard AI reads the cluster, and a Local Executor applies permitted fixes.
+Install the same chart with `--set agent.provider=AKS` and, optionally, `--set agent.region=<your Azure region>`. Set both to what Azure shows for the cluster. On AKS the Edge collector is how ChangeGuard AI reads the cluster, and a Local Executor applies permitted fixes.
 
 Validated on 9 and 10 December 2026 on AKS 1.36 with an Arm64 node: the signed chart installed, the collector reported live evidence, judgments ran, and a Local Executor verified its access and applied a permitted change signed with ES256 and ML-DSA-65.
 
-Known on Arm64 AKS nodes (Ubuntu 24.04, kernel 6.8): the Falco scanner does not start because the kernel refuses its eBPF probe. Turn it off with `--set agent.security.falco.enabled=false`; the other scanners run. With every scanner on, a node with a 32 GiB OS disk ran short of disk space for a few minutes while images were pulled, so give nodes more disk than that.
+Known on Arm64 AKS nodes (Ubuntu 24.04, kernel 6.8): the Falco scanner does not start because the kernel refuses its eBPF probe. Turn it off with `--set agent.security.falco.enabled=false`; the other scanners run. With every scanner on, give nodes more than 32 GiB of OS disk.
 
-## GitOps, OCI, and air-gapped installs
+## GitOps and air-gapped installs
 
-ChangeGuard AI discovers GitOps state by reading it directly from the Kubernetes API inside the cluster — no ArgoCD or Flux API token is required. Turn discovery on with:
+ChangeGuard AI discovers GitOps state by reading it directly from the Kubernetes API inside the cluster — no ArgoCD or Flux API token is required. Discovery is on by default. To turn it off:
 
 ```bash
-  --set gitops.argoCD.enabled=true \
-  --set gitops.flux.enabled=true
+  --set agent.watchers.gitops.argoCD.enabled=false \
+  --set agent.watchers.gitops.flux.enabled=false
 ```
 
 See [ArgoCD Integration](/platform/argocd) and [Flux CD Integration](/platform/flux) for details.
 
-The chart is also published as an OCI artifact. To install from the registry — or to run fully air-gapped by mirroring the chart and images and repointing them with a single value:
+To run air-gapped, mirror the chart and the [images](/get-started/before-you-install#container-images--registries), and point them at your registry with a single value:
 
 ```bash
-helm upgrade --install changeguard \
-  oci://public.ecr.aws/m7g7b7v0/changeguard-operator \
+helm upgrade --install changeguard changeguard/changeguard-operator \
   --namespace changeguard-system --create-namespace \
   --set global.imageRegistry=registry.internal \
   --set agent.clusterName=production \
-  --set agent.security.enabled=true
+  --set agent.security.enabled=true \
+  --set agent.ai.mode=disabled
 ```
 
 Create the API key Secret the same way as in [Install](#install).
 
 ## Verify before installing
 
-The chart, the operator and agent images, and a CycloneDX SBOM for each are signed with [cosign](https://github.com/sigstore/cosign) (backed by AWS KMS). Verify any artifact against the published key before installing:
+The chart and the operator and agent images are signed with [cosign](https://github.com/sigstore/cosign) (backed by AWS KMS). Verify them against the published key before installing:
 
 ```bash
-cosign verify --key https://charts.changeguard.ai/cosign.pub <image-or-chart>
+# An image
+cosign verify --key https://charts.changeguard.ai/cosign.pub \
+  public.ecr.aws/m7g7b7v0/changeguard/operator:v5.3.13
+
+# The chart
+helm pull changeguard/changeguard-operator --version <VERSION>
+curl -sLO https://charts.changeguard.ai/changeguard-operator-<VERSION>.tgz.sig
+cosign verify-blob --key https://charts.changeguard.ai/cosign.pub \
+  --signature changeguard-operator-<VERSION>.tgz.sig changeguard-operator-<VERSION>.tgz
 ```
 
 The current chart, its images, the installers and the CLI also carry a post-quantum signature: an ML-DSA-65 signed statement for each, listed at [install.changeguard.ai/statements/index.json](https://install.changeguard.ai/statements/index.json). The installers check what they download against its statement: the key they pin and the digest always, and the signature itself where OpenSSL 3.5 or later is present. Set `CG_REQUIRE_MLDSA=1` to make an installer stop when it cannot check the signature. To check by hand, see [Post-quantum cryptography](/security/post-quantum-cryptography#check-it-yourself).
@@ -87,5 +95,5 @@ The current chart, its images, the installers and the CLI also carry a post-quan
 
 ```bash
 helm upgrade changeguard changeguard/changeguard-operator \
-  --namespace changeguard-system --reuse-values
+  --namespace changeguard-system --reset-then-reuse-values
 ```

@@ -32,7 +32,7 @@ All API requests require authentication via one of:
 | Method | Path | Description |
 |--------|------|-------------|
 | GET | `/api/clusters` | List clusters |
-| GET | `/api/cluster?id=X` | Get cluster snapshot |
+| GET | `/api/cluster?clusterId=X` | Get cluster snapshot |
 | GET | `/api/score-history?clusterId=X` | Score history |
 | GET | `/api/export?clusterId=X&format=csv` | Export report |
 | GET | `/api/audit` | Audit trail |
@@ -54,11 +54,23 @@ All API requests require authentication via one of:
 
 ## Response Format
 
-All responses are JSON. Errors return:
+Responses are JSON, except CSV exports. Most errors return:
 
 ```json
 {
   "error": "description of the error"
+}
+```
+
+Some errors also carry a `code` and a `reason` your client can act on. For example, a [key from an install command](/security/api-keys#keys-from-an-install-command) that is used for another environment is answered `403`:
+
+```json
+{
+  "error": "this API key was issued for the environment production and acts for that environment only",
+  "code": "forbidden",
+  "reason": "key_environment_mismatch",
+  "key_environment": "production",
+  "hint": "use the key that was issued for the environment this request names: its install command creates one"
 }
 ```
 
@@ -75,4 +87,4 @@ Requests are limited at several layers. A request over a limit is answered `429 
 
 ## Request Size
 
-A request body can be at most 8 KB and a query string at most 2 KB. Agent ingest is the exception: it accepts bodies up to 10 MB. A larger request is refused at the edge before it reaches the API, with `413` for a body and `403` for a query string, and that answer is not JSON. The limit includes the manifest you send to `/api/cicd/preflight`.
+A request body can be at most 8 KB and a query string at most 2 KB. Agent ingest accepts bodies up to 10 MB, and the routes that take a manifest to be judged, such as `/api/cicd/preflight`, up to 1 MB unless the request is sealed. A larger request is refused at the edge before it reaches the API, with `413` for a body and `403` for a query string, and that answer is not JSON.

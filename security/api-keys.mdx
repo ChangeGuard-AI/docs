@@ -36,11 +36,17 @@ curl -X POST https://api.changeguard.ai/api/keys \
 | --- | --- | --- |
 | `agent` | Push snapshots, push logs, ArgoCD discovery | Cluster agents |
 | `cicd` | Judgment and outcome reporting (`/api/cicd/preflight`, `/api/cicd/outcome`, legacy `/api/validate`) | GitLab CI, Jenkins, Argo, scripts — **not needed for GitHub**, which authenticates the [Action](/start-here/connect-github) with a short-lived identity token |
-| `full` | All API access | Administrative scripts |
+| `full` | Everything `agent` and `cicd` allow, and read access | Administrative scripts |
 
 <Tip>
   Follow the principle of least privilege. Use `agent` scope for agents and `cicd` scope for pipeline integrations. Reserve `full` scope for admin tooling only.
 </Tip>
+
+## Keys from an install command
+
+The key in an environment's install command, for the Edge collector or a [Local Executor](/execute/local-executor), acts for that environment only. A request that names another environment is answered `403` with the reason `key_environment_mismatch`. To connect another environment, use its own install command.
+
+A key you create in **Settings → API Keys** is not tied to an environment.
 
 ## How Authentication Works
 
@@ -49,6 +55,7 @@ curl -X POST https://api.changeguard.ai/api/keys \
 3. The full key is verified against the bcrypt hash stored in the database
 4. The tenant context is derived from the key — agents don't need to know their tenant ID
 5. The key's scope is checked against the endpoint's required scope
+6. A key from an environment's install command is refused for any other environment
 
 ## Revoking Keys
 
@@ -70,13 +77,12 @@ Rotate keys without downtime:
 1. Create a new key with the same scope
 2. Update the agent's Kubernetes Secret with the new key value
 3. Restart the agent deployment (`kubectl rollout restart`)
-4. Verify the agent reconnects (check backend logs for `Ingested` messages)
+4. Check in **Environments → Connected environments** that the environment's evidence is fresh
 5. Revoke the old key
 
 ## Security Details
 
-- Keys are hashed with **bcrypt** (cost factor 10) before storage
-- Only the key prefix (`cg_xxxxxxxx`) is visible in the dashboard — never the full key
+- Keys are hashed with **bcrypt** before storage
+- Only the key prefix (`cg_xxxxxxx`) is visible in the dashboard — never the full key
 - Keys are scoped per tenant — a key from one tenant cannot authenticate against another
 - Revocation is durable and takes effect control-plane-wide the instant the revoke request succeeds — every replica re-checks revocation against the database on every request, so a revoked key cannot survive on a warm replica, a restart, or a second node
-- Failed API key attempts are logged with source IP for monitoring

@@ -11,20 +11,19 @@ Authority is a per-environment setting — the **Mode** toggle in the environmen
 
 *ChangeGuard proposes fixes and waits for a human to approve each one. An approval authorizes exactly that change, once.*
 
-When an incident is detected, ChangeGuard AI proposes a fix — the exact patch, with the reasoning — and it appears in Remediations as **Awaiting approval** with **Approve** and **Reject**. Approving requires an operator, admin or owner, who confirms the approval with a passkey (add one in **Settings → Passkeys**); an API key cannot approve. The approval binds the exact action, ChangeGuard issues a Permit, the Executor applies the patch, and ChangeGuard verifies recovery against fresh evidence. The record then reads **Verified**, with its ladder — _Permit issued → Execution started → Action applied → Verifying → Verified_ — and _proposed by changeguard-agent · approved by ‹your email›_. Rejecting keeps the record too, with the reason.
+When an incident is detected, ChangeGuard AI proposes a fix — the exact patch, with the reasoning — and it appears in Remediations as **Awaiting approval** with **Approve** and **Reject**. Approving requires an operator or admin, who confirms the approval with a passkey (add one in **Settings → Passkeys**); an API key cannot approve. The approval binds the exact action, ChangeGuard AI issues a Permit, the Executor applies the patch, and ChangeGuard AI verifies recovery against fresh evidence. The record then reads **Verified**, with its ladder — _Permit issued → Execution started → Action applied → Verifying → Verified_ — and _proposed by changeguard-agent · approved by ‹your email›_. Rejecting keeps the record too, with the reason.
 
 ## Auto (opt-in)
 
-ChangeGuard AI may authorize its own proposal — but only inside an explicit **execution policy** for this environment, and never outside it. The policy sits beside the Mode toggle:
+ChangeGuard AI may authorize its own proposal — but only inside an explicit **execution policy** for this environment, and never outside it. The policy opens under the Mode toggle in Auto:
 
 | Field | What it bounds |
 | --- | --- |
 | **Namespaces** | Where Auto may authorize at all. |
-| **Fix types** | Which kinds of fix (manifest patches only; code fixes are never auto-executed). |
-| **Min confidence** | The floor below which a fix is only proposed, never authorized. |
-| **Max / hour** | A cap on automatic authorizations. |
+| **Minimum confidence** | The floor below which a fix is only proposed, never authorized. |
+| **Max per hour** | A cap on the fixes authorized automatically. |
 
-The product refuses to act on an incomplete policy: _Nothing auto-executes — Auto requires a complete policy (namespaces, fix types, confidence floor, hourly cap)._ A fix authorized under Auto records _approved by agent-policy_ together with the policy id and version, and still becomes a single-use Permit consumed by the Executor. Anything outside the policy waits for a person, exactly as in Advise. Putting an environment in Auto is confirmed with a passkey, which signs the exact policy. Editing the policy bumps its version and revokes any Permit issued under the old one.
+Auto applies manifest patches only; code fixes are never auto-executed. Auto requires a complete policy. A fix authorized under Auto records _approved by agent-policy_ together with the policy id and version, and still becomes a single-use Permit consumed by the Executor. Anything outside the policy waits for a person, exactly as in Advise. Putting an environment in Auto is confirmed with a passkey, which signs the exact policy. Editing the policy bumps its version and revokes any Permit issued under the old one.
 
 ## Either way
 

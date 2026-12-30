@@ -22,26 +22,29 @@ unset CG_API_KEY
 | --- | --- | --- |
 | `changeguard-operator` | Deployment | Controller (watches ChangeGuardAgent CRDs) |
 | `changeguard-collector` | Deployment | Read-only data collector (snapshots every 10s) |
-| `changeguard-bench` | CronJob | CIS benchmark scanner (KubeBench) |
+| `changeguard-kubebench` | CronJob | CIS benchmark scanner (KubeBench) |
 | `changeguard-grype` | CronJob | Container image CVE scanner |
 | `changeguard-syft` | CronJob | SBOM generator |
 | `changeguard-pluto` | CronJob | Deprecated API detector |
-| `changeguard-falco` | DaemonSet | Runtime syscall monitor (every node) |
-| `changeguard-sidekick` | Deployment | Falco alert forwarder |
+| `changeguard-falco` | DaemonSet | Runtime syscall monitor (Linux nodes) |
+| `changeguard-falcosidekick` | Deployment | Falco alert forwarder |
+| `holmesgpt-holmes` | Deployment | AI investigator |
+| `changeguard-sentinel` | CronJob | The AI investigator's daily run |
 
 ## RBAC
 
-The operator creates a ClusterRole with read-only access. It reads pods, deployments, nodes, events, services, ConfigMaps, Secrets, RBAC objects (for Identity & Access and Attack Paths), network policies, and metrics, plus ArgoCD `Application` and Flux (`Kustomization`, `HelmRelease`, `Source`) custom resources for GitOps discovery. GitOps state is read directly from those resources, so no ArgoCD or Flux API token is required.
+The chart creates a read-only ClusterRole for the collector. It reads pods, deployments, nodes, events, services, ConfigMaps, RBAC objects (for Identity & Access and Attack Paths), network policies, and metrics, plus ArgoCD `Application` and Flux (`Kustomization`, `HelmRelease`, `Source`) custom resources for GitOps discovery. GitOps state is read directly from those resources, so no ArgoCD or Flux API token is required.
 
 <Warning>
-  The collector's ClusterRole includes `get`, `list` and `watch` on Secrets in every namespace. The collector can therefore read Secret values, and it loads them into memory each time it takes a snapshot. From each Secret it keeps only the name, namespace, type and number of keys; it does not store Secret values or send them to ChangeGuard AI. If your security policy does not allow any component to read Secrets cluster-wide, contact [security@changeguard.ai](mailto:security@changeguard.ai) before you install. See [Permissions & RBAC](/get-started/permissions).
+  With `agent.collector.secretInventory` or `agent.security.pluto.helmReleases` turned on (both are off by default), the collector's permissions include `get` and `list` on Secrets in every namespace. The collector can therefore read Secret values, and with the Secret inventory on it loads them into memory each time it takes a snapshot. From each Secret it keeps only the name, namespace, type and number of keys; it does not store Secret values or send them to ChangeGuard AI. If your security policy does not allow any component to read Secrets cluster-wide, contact [security@changeguard.ai](mailto:security@changeguard.ai) before you install. See [Permissions & RBAC](/get-started/permissions).
 </Warning>
 
 ## Requirements
 
-- Kubernetes 1.25+
-- `helm` 3.8+ and `kubectl` (for installation)
+- Kubernetes 1.24+
+- `helm` 3.8+ and `kubectl` (for installation), and [cosign](https://docs.sigstore.dev/cosign/system_config/installation/) for the one-line installer
 - Outbound HTTPS to `api.changeguard.ai`
+- The cluster added under **Environments → Add environment → Kubernetes**, which makes its API key
 - For Falco: Linux kernel 5.8+ (modern_ebpf driver)
 
 ## Helm Install

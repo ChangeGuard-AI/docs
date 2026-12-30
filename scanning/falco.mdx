@@ -3,7 +3,7 @@ title: "Falco"
 description: "Runtime threat detection via eBPF syscall monitoring"
 ---
 
-Falco monitors syscalls on every node, detecting anomalous runtime behavior in real time.
+Falco monitors syscalls on your Linux nodes, detecting anomalous runtime behavior in real time.
 
 ## Detections
 
@@ -17,14 +17,14 @@ Falco monitors syscalls on every node, detecting anomalous runtime behavior in r
 
 ## Architecture
 
-Deployed as a DaemonSet (one pod per node) using the `modern_ebpf` driver. Falco Sidekick forwards alerts to the ChangeGuard AI backend.
+Deployed as a DaemonSet (one pod per Linux node) using the `modern_ebpf` driver. Falco Sidekick forwards alerts to the ChangeGuard AI backend.
 
 ## Privileges and host access
 
-Unlike the rest of ChangeGuard AI — which is read-only and runs unprivileged — runtime syscall monitoring requires kernel-level access. When security scanning is enabled (the default), the Falco DaemonSet therefore runs **privileged** on every node and mounts host paths for eBPF and kernel introspection:
+Runtime syscall monitoring requires kernel-level access. When security scanning is enabled (the default), the Falco DaemonSet runs **privileged** on your Linux nodes:
 
-- Runs as a **privileged** container (`securityContext.privileged: true`) on **every node**.
-- Mounts host paths: `/proc`, `/dev`, `/boot`, `/lib/modules`, `/usr`, `/etc`, `/var/run`.
+- Runs as a **privileged** container (`securityContext.privileged: true`) on each Linux node.
+- Uses the host network and mounts `/proc`, `/etc`, `/dev`, `/sys/kernel/tracing`, `/var/run` and `/run/containerd`; with `driver: module` also `/boot`, `/lib/modules` and `/usr`.
 
 This is inherent to eBPF-based runtime detection — it is the same privilege model Falco uses upstream — so evaluate it as you would any node-level security agent. It is disclosed here, and on [Permissions & RBAC](/get-started/permissions), so your security review has the full picture.
 
@@ -33,12 +33,14 @@ If your posture does not allow a privileged DaemonSet, you can turn off runtime 
 ```bash
 # Disable only Falco (keep the collector and the other scanners)
 helm upgrade changeguard changeguard/changeguard-operator \
-  -n changeguard-system --reuse-values \
+  -n changeguard-system --reset-then-reuse-values \
   --set agent.security.falco.enabled=false
 
 # Or install the collector with no scanners at all
 helm upgrade --install changeguard changeguard/changeguard-operator \
-  -n changeguard-system --set agent.security.enabled=false
+  -n changeguard-system --create-namespace \
+  --set agent.clusterName=<YOUR_CLUSTER_NAME> \
+  --set agent.security.enabled=false
 ```
 
 ## Configuration
@@ -56,4 +58,4 @@ spec:
 ## Requirements
 
 - Linux kernel 5.8\+ for `modern_ebpf` (recommended, no kernel headers needed)
-- Kernel 4.14\+ for `ebpf` driver (requires headers)
+- For older kernels, set `driver: module`

@@ -29,7 +29,7 @@ For most users nothing changes: there is no setting to turn on and no different 
 | From ChangeGuard AI to AWS, including your AWS account and your cluster's API endpoint | TLS 1.3 with a hybrid ML-KEM key exchange, or no connection | 16 December 2026 |
 | [Permits](/govern/permit) | Two signatures over the same claims, ES256 and ML-DSA-65, with both keys in AWS KMS. An Executor must verify both | 5 December 2026 |
 | Releases of ChangeGuard AI's backend and services | Each image is signed twice, with ECDSA P-256 and ML-DSA-65, and both signatures are verified before it rolls out | 18 December 2026 |
-| What you download | An ML-DSA-65 signed statement for each current installer, CLI build, chart and image, which the installers check | 19 December 2026 |
+| What you download | An ML-DSA-65 signed statement for each current installer, CLI build, chart and image, which the installers check | 29 December 2026 |
 | [Audit checkpoints](/security/compliance#audit-trail) | Signed with ECDSA P-256 and ML-DSA-65 | 16 December 2026 |
 
 The hybrid key exchange inside the platform is ML-KEM-768 combined with X25519 (`X25519MLKEM768`) or with P-256 (`SecP256r1MLKEM768`). On every connection in the table except the first, a peer that offers only a classical key exchange is refused.
@@ -119,7 +119,7 @@ Symmetric encryption is not broken by the same attack. Content at rest is encryp
 
 - ChangeGuard AI uses NIST-standardized algorithms through AWS KMS, Cloudflare, OpenSSL and the Go standard library.
 - This is not a FIPS 140 validation of ChangeGuard AI, and it is not a certification.
-- ChangeGuard AI makes no blanket claim about quantum computers. The lists above say what is covered and what is not, as of 21 December 2026.
+- ChangeGuard AI makes no blanket claim about quantum computers. The lists above say what is covered and what is not, as of 28 December 2026.
 
 ## Related
 

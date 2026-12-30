@@ -42,7 +42,7 @@ Remediations and incidents move through first-class states, so you can filter, a
 | `approved` | Authorized by a named operator, or by `agent-policy` under Auto; a Permit is issued for it |
 | `applying` | The Executor consumed the Permit — set by the consume, never by the Executor's say-so |
 | `applied` | The patch was applied; the verification window is open |
-| `verified` | A fresh observation showed the permitted state, healthy |
+| `verified` | A fresh observation showed the workload rolled out and healthy |
 | `rolled_back` | The fix failed verification and its compensating action was verified |
 | `failed` | Terminal failure: apply failed, verification failed, the attempt went unreported, or drift blocked a rollback |
 | `rejected` | A human declined the proposed fix |
