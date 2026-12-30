@@ -42,7 +42,6 @@
             "icon": "plug",
             "pages": [
               "connect/aws-account-center",
-              "connect/azure",
               "connect/connected-environments",
               "get-started/connect-your-fleet",
               "connect/fleet-edge-executor",

@@ -40,8 +40,6 @@ Open **Environments → Add environment** and choose **AWS / EKS**. (You can als
   />
 </Frame>
 
-On Azure, [Connect Azure](/connect/azure) finds your AKS clusters, and the Edge collector below reads them.
-
 ## Where evidence must stay local: Edge
 
 Most environments do not need anything installed: Fleet reads Kubernetes API state (workloads, pods, nodes, events, quotas, RBAC) and executed image digests centrally. **Edge** is a small read-only collector you install only where a capability genuinely depends on local presence — runtime activity (Falco), node benchmark checks (kube-bench), Argo CD / Flux controller state, or an API endpoint ChangeGuard AI has no network path to. The **Edge → Local evidence** page lists exactly which evidence classes need it, so you can decide per environment. Edge supplies evidence only; it is never required for judgment or for execution. Install steps: [Install ChangeGuard Edge](/get-started/install).
@@ -57,6 +55,6 @@ Everything on this page is read-only. Letting ChangeGuard AI _apply_ a fix is a 
 - A judgment's **Evidence** card shows *Kubernetes API state — AVAILABLE — Live read of the target: N pods, N nodes*.
 - **Changes → Remediations** shows the environment panel: *Evidence — read-only: Fleet Connected* (or *Edge Connected*).
 
-Deeper: [AWS Account Center](/connect/aws-account-center) · [Connect Azure](/connect/azure) · [Connected Environments](/connect/connected-environments) · [Connect your EKS fleet](/get-started/connect-your-fleet) · [Fleet, Edge and the Executor](/connect/fleet-edge-executor) · [Permissions & RBAC](/get-started/permissions).
+Deeper: [AWS Account Center](/connect/aws-account-center) · [Connected Environments](/connect/connected-environments) · [Connect your EKS fleet](/get-started/connect-your-fleet) · [Fleet, Edge and the Executor](/connect/fleet-edge-executor) · [Permissions & RBAC](/get-started/permissions).
 
 Next: [5. Connect GitHub](/start-here/connect-github).

@@ -23,20 +23,6 @@ The AWS connection is how ChangeGuard AI reaches EKS environments: one discovery
 
 Details: [AWS Account Center](/connect/aws-account-center) · [Connected Environments](/connect/connected-environments) · [Cloud Executor](/execute/cloud-executor).
 
-## Azure: the Azure connection
-
-The Azure connection is how ChangeGuard AI finds your AKS clusters: one Microsoft Entra tenant, and the subscriptions you choose in it.
-
-| Aspect | Detail |
-| --- | --- |
-| **Reads** | The subscriptions you choose, their tags and their AKS clusters. Kubernetes API state comes from the [Edge collector](/get-started/install) you add to a cluster. |
-| **Writes** | Nothing. |
-| **Permissions** | Read-only custom roles and a tag, created in your tenant by the setup files you run. No secret and no certificate. |
-| **Effort** | Low. Guided in **Environments → Kubernetes Fleet → Discover clusters → Azure (AKS)**. |
-| **Support level** | **Supported.** |
-
-Details: [Connect Azure](/connect/azure) · [Connected Environments](/connect/connected-environments) · [Local Executor](/execute/local-executor).
-
 ## GitOps — Argo CD & Flux
 
 ChangeGuard AI ingests changes from GitOps controllers so that "what changed" reflects your real delivery pipeline, not just raw cluster mutations.
