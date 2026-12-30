@@ -14,7 +14,7 @@ Evidence:
 
 ## Architecture
 
-The ChangeGuard AI platform runs on Microsoft Azure in the Central US region, behind Cloudflare. Permit signing keys stay in AWS KMS, AI analysis runs on Amazon Bedrock, and encrypted database backups are kept in Amazon S3. The Edge evidence path is outbound only: a read-only collector and the optional scanners in your cluster push findings over TLS 1.3, and evidence collection opens no inbound connection to your infrastructure.
+The ChangeGuard AI platform runs on AWS in the US East (N. Virginia) region, behind Cloudflare. Permit signing keys stay in AWS KMS, AI analysis runs on Amazon Bedrock, and encrypted database backups are kept in Amazon S3. The Edge evidence path is outbound only: a read-only collector and the optional scanners in your cluster push findings over TLS 1.3, and evidence collection opens no inbound connection to your infrastructure.
 
 ```mermaid
 flowchart LR
@@ -22,20 +22,18 @@ flowchart LR
     edge["ChangeGuard Edge collector, optional and read-only"]
   end
   cf["Cloudflare: TLS 1.3 and web application firewall"]
-  subgraph azure["ChangeGuard AI platform on Microsoft Azure"]
-    aks["Backend on Azure Kubernetes Service"]
+  subgraph aws["ChangeGuard AI platform on AWS"]
+    eks["Backend on Amazon EKS"]
     db[("PostgreSQL in the same cluster")]
-  end
-  subgraph aws["Amazon Web Services"]
     kms["AWS KMS: Permit signing"]
     bedrock["Amazon Bedrock: AI analysis"]
     s3["Amazon S3: encrypted database backups"]
   end
   edge -- "HTTPS, TLS 1.3, outbound only" --> cf
-  cf -- "Cloudflare Tunnel" --> aks
-  aks -- "TLS 1.3, hybrid ML-KEM only" --> db
-  aks --> kms
-  aks --> bedrock
+  cf -- "Cloudflare Tunnel" --> eks
+  eks -- "TLS 1.3, hybrid ML-KEM only" --> db
+  eks --> kms
+  eks --> bedrock
   db --> s3
 ```
 
@@ -79,7 +77,7 @@ Details: [ChangeGuard Permit](/govern/permit) · [Permit security](/security/per
 
 | Component | Service | Details |
 | --- | --- | --- |
-| Compute | Azure Kubernetes Service (AKS), Central US | Dedicated namespace, Microsoft Entra authorization with local accounts disabled, nodes in two availability zones |
+| Compute | Amazon EKS, US East (N. Virginia) | Dedicated namespace, an API server without a public address, servers in two availability zones |
 | Database | PostgreSQL 18, run by ChangeGuard AI in the same cluster | Reachable only from inside the cluster. TLS 1.3 with a hybrid ML-KEM key exchange only. Customer content is encrypted before it is stored |
 | Database backups | Amazon S3, US East (N. Virginia) | A full backup weekly, a differential daily and the write-ahead log within 60 seconds, all encrypted with AES-256 before they leave the database server |
 | Edge and WAF | Cloudflare | TLS 1.3 only, HTTP to HTTPS redirect, Cloudflare Managed Ruleset and OWASP Core Ruleset, Cloudflare Tunnel to the cluster |
