@@ -1,0 +1,137 @@
+---
+title: "How to keep a memory of past Kubernetes fixes for on-call and AI agents"
+sidebarTitle: "Memory of past fixes"
+description: "Kubernetes forgets why a change was made and whether it worked. Record every fix with its outcome, look it up by target before the next change, and show it only when it should change the decision."
+keywords:
+  - "kubernetes remediation history"
+  - "AI agent incident memory"
+  - "institutional memory SRE"
+  - "kubernetes past incidents"
+  - "kubectl rollout history change-cause"
+  - "AI SRE fix history"
+---
+
+An alert fires on `payments-api`. The on-call engineer, or an AI agent, proposes the obvious fix: raise the memory limit. It looks reasonable. What nobody in the room knows is that the same fix was tried twice last quarter on the same Deployment, and both times it was rolled back within the hour. The person who knew why has changed teams.
+
+This guide shows how to keep that history where the next decision can use it: what to record about each fix, how to look it up by target, and how to show it only when it should change what happens next.
+
+<Note>
+  Kubernetes behavior here comes from the Kubernetes documentation, checked on 31 December 2026. The record format and commands below are an example to adapt, not a standard.
+</Note>
+
+## Why Kubernetes forgets
+
+The cluster keeps less history than most people assume:
+
+- **Events expire.** The API server keeps events for one hour by default ([`--event-ttl`](https://kubernetes.io/docs/reference/command-line-tools-reference/kube-apiserver/)). The warning that explained last month's failure is long gone.
+- **Rollout history is short and silent.** A Deployment keeps 10 old ReplicaSets by default ([`revisionHistoryLimit`](https://kubernetes.io/docs/concepts/workloads/controllers/deployment/#revision-history-limit)). `kubectl rollout history` shows what changed, and a reason only if someone set the `kubernetes.io/change-cause` annotation. It never says whether the change worked.
+- **Postmortems live somewhere else.** They sit in a wiki or a ticket, written for people, and nothing reads them at the moment a change is proposed.
+- **Agents start fresh.** An AI agent usually begins each session with what it can see now. Unless you hand it history, it has none.
+
+So the one fact that matters most, "we tried this here and it failed", is the fact least likely to be present when the next change is decided.
+
+## Step 1: Record every fix with a target and an outcome
+
+Keep one record per fix, written by whatever applies the change: a person, a pipeline or an agent. The minimum:
+
+| Field | Example | Why |
+| --- | --- | --- |
+| Target | `prod-us-east/payments/Deployment/payments-api` | The key you will look it up by. Include the cluster, not just the name |
+| Change | `memory limit 512Mi to 1Gi`, plus a hash of the exact patch | What was actually applied |
+| Proposed by | `agent:remediator-prod` or `person:j.doe` | Who to ask, and which agent to look at |
+| Incident | `INC-2291`, with the symptom in a sentence | What the fix was meant to solve |
+| Outcome | `verified`, `rolled_back` or `failed` | The part every other tool leaves out |
+| Evidence | what was checked, and when | Why you believe the outcome |
+
+Here is the same idea as one line of JSON per fix, which any team can start with today:
+
+```json fixes.jsonl
+{"target":"prod-us-east/payments/Deployment/payments-api","change":"memory limit 512Mi to 1Gi","patch_sha256":"9f2c…","proposed_by":"agent:remediator-prod","incident":"INC-2291","outcome":"rolled_back","evidence":"OOMKilled again 14m after rollout; p99 latency up 3x","at":"2026-10-03T09:41:00Z"}
+```
+
+Use a small, fixed set of outcomes. "Pending" and "probably fine" are not outcomes. A fix that nobody checked stays open until someone does.
+
+If you change Deployments by hand, also set the change cause, so `kubectl rollout history` says why:
+
+```bash
+kubectl annotate deployment/payments-api -n payments \
+  kubernetes.io/change-cause="INC-2291: raise memory limit to 1Gi"
+```
+
+That annotation helps the next person reading rollout history. It does not replace the record, because it disappears with the old ReplicaSet and carries no outcome.
+
+## Step 2: Write the outcome from evidence, not from the apply
+
+`kubectl apply` returning 0 means the API server accepted the object. It does not mean the incident is fixed. Set the outcome only after a fresh check, made once the change has settled: the rollout completed, pods are ready, and the symptom that started the incident is gone. If the check fails and you undo the change, record `rolled_back`, and say what you saw.
+
+A memory built from exit codes is worse than none. It will say "this worked" about the fix that broke production.
+
+## Step 3: Look it up by target before the next change
+
+Before applying a fix, ask one question of the record: what happened the last times something was changed on this target?
+
+```bash
+jq -r --arg t "prod-us-east/payments/Deployment/payments-api" \
+  'select(.target == $t) | .outcome' fixes.jsonl | sort | uniq -c
+```
+
+```text Output
+      2 rolled_back
+      1 verified
+```
+
+Put this lookup where the decision is made: in the pull request check, in the runbook step before "apply", or in the tool an agent must call before it writes. If it lives in a separate dashboard, it will be skipped exactly when people are busy.
+
+## Step 4: Show history only when it should change the decision
+
+If every proposal comes with a page of history, people stop reading it. Show it when it matters, and stay quiet otherwise. A simple rule:
+
+- show it when a past fix on this target **failed or was rolled back**;
+- show it when there are **at least two** finished outcomes on this target;
+- otherwise, show nothing.
+
+When you do show it, give counts and the sample size, with links to the records: "2 of 3 fixes on this target rolled back (INC-2291, INC-2310)". Never "this usually fails". Three records are a warning worth reading, not a statistic, and the reader should be able to see that.
+
+## Step 5: Say "similar", never "same"
+
+Some of the most useful history is about other targets: an incident last month with the same symptoms in a different service. Finding these takes text search or similarity matching over incident summaries, and the match will sometimes be wrong.
+
+Present those matches as what they are: "similar to INC-2187 (checkout-api, September)", with a link, so a person can judge whether the comparison holds. Never merge a similar incident into the target's own fix history, and never let a similar case alone block a change. It is context for the decision, not the decision.
+
+## Step 6: Recall from records, don't retrain on them
+
+Keep the memory as records people can read, cite and correct. It is tempting to let outcomes quietly adjust thresholds, prompts or policies. Resist that. When a rule changes, a person should change it, and the change should be reviewed like any other.
+
+Two more rules keep the memory trustworthy:
+
+- **Scope it.** Keep each team's or customer's history separate, with the same access controls as the incidents themselves.
+- **Keep secrets out.** Record what changed and what was observed. Don't copy Secret values, tokens or full source files into the record.
+
+## Checklist
+
+- [ ] Every fix gets one record: target, change, proposer, incident, outcome, evidence.
+- [ ] Outcomes are `verified`, `rolled_back` or `failed`, set from a fresh check after the change settles.
+- [ ] Manual Deployment changes set `kubernetes.io/change-cause`.
+- [ ] The next change looks up its target's history before it is applied, in the place the decision is made.
+- [ ] History is shown only after a failure or rollback, or with at least two outcomes, with counts and sample size.
+- [ ] Similar incidents are labeled as similar and linked, never treated as the same target.
+- [ ] Outcomes never change rules on their own. People change rules.
+- [ ] History is scoped per team or tenant, and holds no secrets.
+
+## Where ChangeGuard AI fits
+
+In ChangeGuard AI, [Engineering Experience](/intelligence/engineering-experience) recalls your workspace's own history at the moment of decision: the outcomes of past fixes on the same target (verified, rolled back or failed, with exact counts such as "2 of 3 fixes on this target rolled back" and citations to the records) and strong similar past incidents, marked as similar. It appears inside the [Engineering Opinion](/intelligence/engineering-opinion) as **Seen before**, and only when the history changed the decision. It is retrieval from your own records, not retraining: no model, threshold, policy or prompt changes because of an outcome.
+
+Outcomes come from [verification](/autonomy/verification) on fresh evidence, so the memory records what happened, not what the apply returned. Engineering Experience is generally available on Professional and Enterprise. A workspace with no recorded outcomes has nothing to recall, and the product stays quiet.
+
+You can start with a verdict on one change, on every plan.
+
+<Columns cols={2}>
+  <Card title="Run a free Preflight" icon="play" href="/start-here/first-preflight">
+    A real verdict in about two minutes, with nothing to connect.
+  </Card>
+
+  <Card title="Watch the live demo" icon="circle-play" href="https://demo.changeguard.ai">
+    The full path, recorded against a real environment.
+  </Card>
+</Columns>
